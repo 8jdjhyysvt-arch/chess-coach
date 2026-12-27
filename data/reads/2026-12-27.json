@@ -1,0 +1,17 @@
+{
+ "hash": "2b51b4ee3f6d79b5",
+ "date": "2026-12-27",
+ "model": "claude-opus-5-5",
+ "at": 1798384858,
+ "summary": "You played 19 bullet games and won 6, lost 13. Your rating went from 330 to 270. Your blunder rate was about normal at 17.3 per 100 moves, so the clock decided the day. You reached a winning position in 13 games but won only 5, and lost on time in 7 of them. That is 54%, against 24% in the 28 days before.",
+ "stands_out": [
+  "In game 3, blunders 1 and 2 both allowed the same forced mate in 2, Qxf7+ Kh8 Qxh7#. You had 7.6 and 6.0 seconds left. At blunder 2 you also had your own mate in 2 with Qe5+.",
+  "In blunders 3, 6, 7 and 8 the piece you lost was already attacked before your move. In blunder 3 that piece was your queen on c7.",
+  "Blunders came much more often in low time: 43.8 per 100 moves with under 10% of your clock left, against 14.9 with more than half left."
+ ],
+ "try_next": [
+  "Before each move, ask one question: is any of my pieces attacked right now? Four of your biggest blunders lost a piece that was already under attack.",
+  "When you are winning, look first at your opponent's checks on your king, such as Qxf7+ in game 3. Then check for checks of your own, like Qe5+.",
+  "You lost 7 of 13 winning games on time. When you are ahead, play quick and simple moves to keep your clock. After two losses in a row, take a short break, since you went 3-7 in games after a loss."
+ ]
+}
