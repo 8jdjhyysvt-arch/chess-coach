@@ -1,17 +1,17 @@
 {
- "hash": "be9db2fd7a5c4b55",
+ "hash": "b6a51112476f0ac5",
  "date": "2026-12-26",
  "model": "claude-opus-5-5",
- "at": 1798309830,
- "summary": "You played 35 bullet games and won 13, lost 22. Your rating went from 431 to 368. You reached 15 winning games but won only 7 of them, and 3 of those 15 were lost on time. Most of your biggest blunders came in positions you were winning, so the day was decided by wins slipping away.",
+ "at": 1798336186,
+ "summary": "You played 38 bullet games, won 14 and lost 24, and your rating went from 431 to 361. You reached a winning position in 18 games but won 8 of them, 44 percent against 54 percent in the 28 days before. All eight of your biggest blunders came from positions where you were well ahead, so the day was decided by throwing away won games. Your blitz (2 games) and rapid (1 game) were a small part of the day.",
  "stands_out": [
-  "Blunders 1, 2, 3, 5 and 8 all threw away a winning game. In blunder 1 your move allowed mate in one: Qa8#.",
-  "In blunders 2 and 3 you took a pawn and their queen took back. That gave a queen for a pawn, then a knight for a pawn.",
-  "In blunders 2, 4 and 8 Stockfish would have taken an enemy piece that nothing defended. In blunders 7 and 8 your piece was already attacked before your move, and it was taken."
+  "Blunders 1 and 2 each allowed mate in one, and blunder 3 allowed a forced mate in 5. Blunders 2 and 3 came one move after the other in game 6, with 9.4 and 7.8 seconds on your clock.",
+  "In blunders 3, 4 and 6, Stockfish's move took their queen or rook, which nothing defended, and you played something else instead.",
+  "In blunders 4 and 5 you took a pawn and their queen took back. That gave a queen for a pawn in one and a knight for a pawn in the other."
  ],
  "try_next": [
-  "Before you take a pawn, check what can take back on that square. Blunders 2 and 3 lost a queen and a knight for a pawn.",
-  "At the start of each move, look for an enemy piece that nothing defends. In blunders 2, 4 and 8 there was one to take.",
-  "Before any other move, check if one of your pieces is already attacked, as in blunders 7 and 8. Your blunder rate was 80.0 per 100 moves after move 31, so take extra care late in games."
+  "When you are winning, check one thing before each move: can their queen give mate next move? Blunders 1 and 2 both allowed mate in one.",
+  "Before you move, check if you can take their queen or rook. In blunders 3, 4 and 6 Stockfish's move did exactly that.",
+  "Before taking a pawn, check whether their queen can take your piece back. Your blunder rate was 12.6 per 100 moves with over half your clock left and 32.2 with 20-50%, so keep some time for this check."
  ]
 }
