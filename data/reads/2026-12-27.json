@@ -1,17 +1,17 @@
 {
- "hash": "bce64fbd3015144f",
+ "hash": "1a7c2872456d5d87",
  "date": "2026-12-27",
  "model": "claude-opus-5-5",
- "at": 1798388128,
- "summary": "You played 20 bullet games and won 6, lost 14. Your rating went from 330 to 262. What decided the day was not getting worse positions but losing good ones: you had 14 winning games and won only 5 of them, and 7 of those were lost on time. Most of your biggest blunders came from positions where you were clearly ahead.",
+ "at": 1798401468,
+ "summary": "You played 28 bullet games and won 11, lost 17. Your rating went from 330 to 277. You reached a winning position in 19 games but won only 9 of them, and you lost on time in 8, which is 42% compared with 24% before. Throwing away won games, through blunders and the clock, decided the day.",
  "stands_out": [
-  "Thrown wins: blunders 1 to 4 all came at 92 to 98 percent win chances. Blunders 1 and 2 were both in game 3, each allowing a forced mate in 2, with 7.6 and 6.0 seconds left.",
-  "Pieces already attacked: in blunders 3, 7 and 8 the piece that was taken was already attacked before your move, and you played something else instead of dealing with it.",
-  "Low clock hurt: with under 10% of your clock left you made 45.0 blunders per 100 moves, and half your winning games ended in a loss on time."
+  "Blunders 1 and 2 came in the same game, game 3. Both times you were at 98% and your move allowed a forced mate in 2: Qxf7+ Kh8 Qxh7#.",
+  "In blunder 3 (your queen on c7) and blunder 4 (your rook on c1), the piece was already attacked before your move, and you played something else.",
+  "Your blunder rate was 47.6 per 100 moves with under 10% of your clock left, against 17.5 with more than half left. Blunder 8, allowing Ba3#, came with 33.5 seconds left."
  ],
  "try_next": [
-  "When you are winning, move faster and simpler. Seven of your winning games were lost on time, so save clock early instead of searching for the perfect move.",
-  "Before each move, check whether any of your pieces is already attacked, as in blunders 3, 7 and 8. Save that piece first.",
-  "Before moving when ahead, glance at your king for checks against it. Blunders 1, 2 and 6 all allowed mate."
+  "Before each move, ask whether one of your pieces is already attacked. That would have caught blunders 3 and 4.",
+  "When you are winning, check what checks your opponent has against your king before you move, as in blunders 1, 2 and 8.",
+  "You lost on time in 8 of 19 winning games. Once you are winning, play quicker, simple moves so the clock does not run out."
  ]
 }
