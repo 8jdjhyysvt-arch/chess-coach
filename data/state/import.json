@@ -80,14 +80,14 @@
     "complete": true
    },
    "2026/12": {
-    "etag": "W/\"1e94035f344c15ee3218e0c5c82a65d3\"",
-    "last_modified": "Monday, 28-Dec-2026 11:58:16 GMT+0000",
-    "fetched_at": "2026-12-28T11:58:17Z",
+    "etag": "W/\"ca25ab32c026a0c470908148d6c82d9c\"",
+    "last_modified": "Monday, 28-Dec-2026 20:02:56 GMT+0000",
+    "fetched_at": "2026-12-28T20:02:57Z",
     "complete": false
    }
   }
  },
  "lichess": {
-  "max_created_at": 1797857837290
+  "max_created_at": 1798481590833
  }
 }
