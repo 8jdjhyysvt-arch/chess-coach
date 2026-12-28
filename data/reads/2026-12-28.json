@@ -1,0 +1,17 @@
+{
+ "hash": "e02c4a5b07afb00a",
+ "date": "2026-12-28",
+ "model": "claude-opus-5-5",
+ "at": 1798459323,
+ "summary": "You played 11 bullet games and won 8, lost 3. Your rating went from 326 to 361, which is also the day's high. You made 14.9 blunders per 100 moves, against 17.1 in the 28 days before. Your second sitting was 4 wins in a row, and of 7 games where you were winning, you won 5.",
+ "stands_out": [
+  "Blunders 6 and 8: your piece was already attacked before your move, and you played something else. In blunder 6 their queen took your queen on d1. In blunder 8 their rook took your knight on c3.",
+  "Blunders 1, 2, 5 and 7 came when you were well ahead, at 90% or more. In blunder 1, with 6.1 seconds left, Qxe4 allowed a forced mate in 2.",
+  "Your blunder rate rose as games went on: 7.4 per 100 moves in moves 1-10, 30.8 in moves 11-20, and 100.0 in moves 21-30."
+ ],
+ "try_next": [
+  "Before each move, ask if any of your pieces is attacked right now. Blunders 6 and 8 came from missing that.",
+  "Before you move, check what your opponent's pieces can take, especially after moves like Qxe4 in blunder 1 that opened a mate.",
+  "Look for free pieces to take. In blunder 7, Nxc6 took a knight that nothing defended, and you played b3 instead."
+ ]
+}
