@@ -1,17 +1,17 @@
 {
- "hash": "47c08fb7e4c02874",
+ "hash": "5cb517d4c9d860b1",
  "date": "2026-12-29",
  "model": "claude-opus-5-5",
- "at": 1798548966,
- "summary": "You played 23 bullet games, won 14 and lost 9, and your rating went from 325 to 365. You blundered less often than in the 28 days before, 13.4 per 100 moves against 17.2. You also won 9 of the 12 games where you got a winning position, 75 percent against 54 percent before. The biggest swings came when you were already winning and missed a threat.",
+ "at": 1798565031,
+ "summary": "You played 62 bullet games and won 36, lost 25, drew 1, taking your rating from 325 to 416. You won 68% of your winning games, up from 54% in the 28 days before, and lost on time in 12% of them, down from 24%. What still cost you games was throwing away clearly won positions: all 8 of your biggest blunders came at 95% or more.",
  "stands_out": [
-  "Blunders 1 and 2 came in the same game, one move apart. Both allowed mate in one with Qxc7#, and in both you had a winning position.",
-  "In blunders 3, 4, 5, 6 and 8, the piece you lost was already attacked before your move. You played elsewhere and it was taken, including your queen on g7 in blunder 4.",
-  "In blunders 1, 3, 4 and 8, Stockfish's move took a knight that nothing defended. You missed a free piece each time."
+  "Blunders 1, 2, 3, 4 and 7 each allowed mate. Blunders 1, 2 and 7 allowed mate in one, and blunders 3 and 4 allowed a forced mate in 4.",
+  "Blunders 1 and 2 came on back-to-back moves in the same game, both allowing Qxc7#. Blunders 3 and 4 came in one game, both with Kh6, while you had a mate of your own: Rd1+ and then Rd1#.",
+  "Your blunder rate rose as your clock ran down: 11.6 per 100 moves with more than half your time left, 41.4 with under 10%."
  ],
  "try_next": [
-  "Before each move, ask which of your pieces is attacked right now. In blunders 3, 4, 5, 6 and 8, the lost piece was already under attack.",
-  "When you are winning, check what their queen can do next to your king. Qxc7# was allowed twice in a row in game 1.",
-  "Look at the opponent's undefended pieces before moving. A free knight was there in blunders 1, 3, 4 and 8."
+  "When you are winning, check what their queen can take or check before you move. Blunders 1, 2 and 7 each allowed a mate in one by the queen.",
+  "Before moving your king, look for a check or capture you can make first. In blunder 4 you had Rd1# and played Kh6 instead.",
+  "Look for pieces nothing defends. In blunders 1, 5, 7 and 8 there was a free piece to take, and you played a different move."
  ]
 }
