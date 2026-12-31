@@ -1,17 +1,17 @@
 {
- "hash": "6564104b67ae0014",
+ "hash": "e519e10ab7a5a6ca",
  "date": "2026-12-31",
  "model": "claude-opus-5-5",
- "at": 1798713741,
- "summary": "You played 6 bullet games and won 4, lost 2, and your rating went from 823 to 841, the high of the day. Your blunder rate was 16.9 per 100 moves, close to 17.0 in the 28 days before. Of 4 games where you were winning, you won 2 and lost 1 on time. Most of the big swings came between moves 11 and 20, where the rate was 38.9 per 100 moves.",
+ "at": 1798737616,
+ "summary": "You played 41 bullet games and won 18, lost 23. You reached a winning game 22 times and won 13 of those. Each of your biggest blunders came from a position where you were winning. In blunder 1 you went from 97 to 2 by allowing mate in one. Your blunder rate was 18.7 per 100 moves, against 17.0 in the 28 days before.",
  "stands_out": [
-  "Pieces were left to be taken: in blunder 2 their bishop takes your queen on e5, in blunder 5 their bishop takes your queen on d8, and in blunder 4 their bishop takes your knight on f5.",
-  "In blunders 1 and 7, your knight was already attacked before your move, and you played something else; it was taken by a pawn. In blunder 8, your pawn on b2 was already attacked the same way.",
-  "Big leads slipped: blunder 2 went from 93 to 22 and blunder 1 from 88 to 15. In blunders 1 and 4 Stockfish had a capture of a pawn instead, and in blunder 3 a pawn on d5 that nothing defended."
+  "In blunders 2 and 8 your queen was already attacked before your move, and it was taken. In blunder 3 their knight took your queen on e5.",
+  "Stockfish's move took something that nothing defended in blunders 1, 2, 3, 4, 6 and 7. In game 5 you missed the free rook on a2 twice in a row (blunders 4 and 6).",
+  "Blunders rose as games went on: 8.0 per 100 moves in moves 1-10, 42.1 after move 30. With over half your clock left it was 13.6; with 10-20% left it was 40.0."
  ],
  "try_next": [
-  "Before each move, check whether any of your pieces is already attacked, as in blunders 1, 7 and 8. Deal with that first.",
-  "After choosing a queen or knight move, look at the target square for an enemy bishop that can take it, as in blunders 2, 4 and 5.",
-  "When you are ahead, look for captures first: in blunders 1, 3 and 4 Stockfish's move simply took a pawn."
+  "Before each move, ask if your queen is attacked right now. That alone would have caught blunders 2 and 8.",
+  "Before any other move, look for a piece or pawn that nothing defends and take it. You missed this on a7, c6, a2 and c4.",
+  "With few seconds left, check what checks they have before you move. In blunder 1, with 5.6 seconds left, you allowed Qg2#."
  ]
 }
