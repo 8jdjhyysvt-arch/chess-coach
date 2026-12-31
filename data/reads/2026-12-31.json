@@ -1,17 +1,17 @@
 {
- "hash": "0d25947793e51f2e",
+ "hash": "d6b149361f50852d",
  "date": "2026-12-31",
  "model": "claude-opus-5-5",
- "at": 1798741053,
- "summary": "You played 46 bullet games and finished 22 won, 24 lost. One rating went from 489 to 462, the other from 823 to 857. You reached a winning position in 24 games and won 15 of them, with only 2 lost on time. What decided the day was big blunders in won positions: most of your biggest blunders are tagged as a thrown win.",
+ "at": 1798760975,
+ "summary": "You played 52 bullet games and won 23, lost 29. One bullet rating went from 489 to 431, the other from 823 to 857. You won 16 of the 25 games where you were winning, 64 percent against 55 percent before, and only 2 of those were lost on time. What decided the day was big blunders from winning spots: in all 8 biggest blunders you had a win chance of 88 percent or more. You also won your 1 blitz game.",
  "stands_out": [
-  "In blunders 2 and 8 your queen was already attacked before your move, and it was taken. In blunder 3 their knight took your queen on e5.",
-  "In blunders 1, 2, 3, 4, 6 and 7 there was a piece or pawn you could take that nothing defended, and you played something else.",
-  "Blunders 1, 4, 5 and 6 came at moves 30, 28, 26 and 29, with 7.5 seconds or less on your clock. Your blunder rate was 42.1 per 100 moves after move 30, against 7.3 in moves 1-10."
+  "Your queen was taken in blunders 2, 3 and 8. In blunders 2 and 8 your queen was already attacked before your move, and you moved something else.",
+  "In blunders 2, 3, 4, 6 and 7, Stockfish could take a piece or pawn that nothing defended. In blunder 3 it was a knight on c6, and in blunders 4 and 6, from the same game, a rook on a2.",
+  "Blunders 1, 4, 5 and 6 came with under 8 seconds left. Blunder 1, with 5.6 seconds left, allowed mate in one, Qg2#, and the win chance went from 97 to 2."
  ],
  "try_next": [
-  "Before each move, ask one question: is my queen attacked right now? Blunders 2 and 8 came from skipping that check.",
-  "Before you move, look for any of their pieces that nothing defends and take it if you can. You missed this in blunders 1, 2, 3, 4, 6 and 7.",
-  "When you are winning, check what their queen can do next. In blunder 1, Bh4 allowed mate in one with Qg2#."
+  "Before each move, ask if your queen is attacked. If it is, deal with that first, as in blunders 2 and 8.",
+  "Before you move, check if any enemy piece can be taken for free. In blunders 3, 4, 6 and 7 a knight, rook or bishop was there to take.",
+  "Your blunders rose from 13.7 per 100 moves with over half your clock left to 41.7 with 10 to 20 percent left. When you are winning, try to save clock for later in the game."
  ]
 }
