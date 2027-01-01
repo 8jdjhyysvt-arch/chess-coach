@@ -1,0 +1,17 @@
+{
+ "hash": "30f4e8a77a0fd591",
+ "date": "2027-01-01",
+ "model": "claude-opus-5-5",
+ "at": 1798807620,
+ "summary": "You played 40 bullet games: 17 won, 22 lost, 1 drawn, and your rating went from 432 to 401, with a low of 358. You reached a winning position in 23 games but won only 12 of them. What decided the day was thrown wins. Each of your 8 biggest blunders came from a winning position. Your blunder rate was 19.4 per 100 moves, against 17.0 in the 28 days before. You also had a run of 8 losses in a row early in the sitting.",
+ "stands_out": [
+  "In blunders 1, 2 and 3 you could have taken their queen, and nothing defended it (on g4, a4 and b3). Instead you moved your king (Kh1, Kg5, Ka6).",
+  "Blunder 1 allowed mate in one: Qg2#. Blunder 7 allowed a forced mate in 2. Blunder 2 allowed a forced mate in 5.",
+  "Most of your blunders came in moves 11-20 (30.5 per 100 moves) and moves 21-30 (28.6). Losing on time was rarer than before: 2 of your winning games, 9% against 21%."
+ ],
+ "try_next": [
+  "Before each move, look at every enemy piece your pieces attack. If their queen is there and nothing defends it, take it first. That would have changed blunders 1, 2 and 3.",
+  "Before each move, especially a king move, check every check your opponent can give next. Blunders 1, 2 and 7 allowed mate.",
+  "After a loss, take a short break before the next game. Today, in games right after a loss, you won 8 and lost 13."
+ ]
+}
