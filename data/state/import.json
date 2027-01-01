@@ -1,0 +1,60 @@
+{
+ "chesscom": {
+  "archives": {
+   "2023/02": {
+    "etag": "W/\"c7304f5672bf857c669562557d9842c5\"",
+    "last_modified": "Friday, 01-Jan-2027 19:59:58 GMT+0000",
+    "fetched_at": "2027-01-01T19:59:58Z",
+    "complete": true
+   },
+   "2024/03": {
+    "etag": "W/\"192a6dd3a4b76486f9c336cd66f1057f\"",
+    "last_modified": "Friday, 01-Jan-2027 19:59:59 GMT+0000",
+    "fetched_at": "2027-01-01T19:59:59Z",
+    "complete": true
+   },
+   "2024/04": {
+    "etag": "W/\"c08840932a7c6d3ae8102768b9ca809e\"",
+    "last_modified": "Friday, 01-Jan-2027 19:59:59 GMT+0000",
+    "fetched_at": "2027-01-01T19:59:59Z",
+    "complete": true
+   },
+   "2025/02": {
+    "etag": "W/\"38b2d98772b55a6c57b7cdd8c194a301\"",
+    "last_modified": "Friday, 01-Jan-2027 19:59:59 GMT+0000",
+    "fetched_at": "2027-01-01T19:59:59Z",
+    "complete": true
+   },
+   "2025/10": {
+    "etag": "W/\"e83f4204dc54eeeb68baac8436774b05\"",
+    "last_modified": "Friday, 01-Jan-2027 19:59:59 GMT+0000",
+    "fetched_at": "2027-01-01T20:00:00Z",
+    "complete": true
+   },
+   "2026/07": {
+    "etag": "W/\"02ca86f9657fbd9877b4ee0f0fa7db83\"",
+    "last_modified": "Friday, 01-Jan-2027 20:00:00 GMT+0000",
+    "fetched_at": "2027-01-01T20:00:00Z",
+    "complete": true
+   },
+   "2026/08": {
+    "etag": "W/\"2028423e4b98b6398f864f1b076c3620\"",
+    "last_modified": "Friday, 01-Jan-2027 20:00:00 GMT+0000",
+    "fetched_at": "2027-01-01T20:00:00Z",
+    "complete": true
+   },
+   "2026/09": {
+    "etag": "W/\"c9fd270042e381c1f38215c9e9412cc2\"",
+    "last_modified": "Friday, 01-Jan-2027 20:00:00 GMT+0000",
+    "fetched_at": "2027-01-01T20:00:00Z",
+    "complete": true
+   },
+   "2026/12": {
+    "etag": "W/\"f88d14538a9a2919f344ca0d8780a08f\"",
+    "last_modified": "Friday, 01-Jan-2027 20:00:01 GMT+0000",
+    "fetched_at": "2027-01-01T20:00:01Z",
+    "complete": false
+   }
+  }
+ }
+}
