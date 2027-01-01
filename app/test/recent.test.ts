@@ -92,9 +92,9 @@ test('automatic checks are at most 10 minutes apart; the code repository comes f
 
 test('game times are worded from the device’s clock', () => {
   const at = (d: number, h: number, m: number) => new Date(2026, 11, d, h, m).getTime() / 1000;
-  assert.equal(whenText(at(12, 11, 59), now), 'today 11:59 am');
-  assert.equal(whenText(at(11, 21, 5), now), 'yesterday 9:05 pm');
-  assert.equal(whenText(at(3, 16, 5), now), 'Dec 3, 4:05 pm');
+  assert.equal(whenText(at(12, 11, 59), now), 'heute um 11:59');
+  assert.equal(whenText(at(11, 21, 5), now), 'gestern um 21:05');
+  assert.equal(whenText(at(3, 16, 5), now), 'am 3.12. um 16:05');
 });
 
 test('endgame drill: types in the order given, reviews before new cards, then newest; only endgame cards', async () => {

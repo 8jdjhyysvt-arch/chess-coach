@@ -19,7 +19,7 @@ export function dayEnd(d: Date, rolloverHour = DAY_ROLLOVER_HOUR): Date {
 /** "tomorrow", "in 2 days", "in 54 days", counted in study days. */
 export function returnText(due: Date, now: Date): string {
   const n = Math.round((Date.parse(dayKey(due)) - Date.parse(dayKey(now))) / 86_400_000);
-  if (n <= 0) return 'later today';
-  if (n === 1) return 'tomorrow';
-  return `in ${n} days`;
+  if (n <= 0) return 'heute noch';
+  if (n === 1) return 'morgen';
+  return `in ${n} Tagen`;
 }

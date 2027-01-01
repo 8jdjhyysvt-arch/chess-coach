@@ -90,14 +90,14 @@ function eventLine(e: StoredEvent): string {
 }
 
 export function describe(kind: SyncState, repo: string, waiting: number): string {
-  const kept = `${waiting} review event${waiting === 1 ? ' is' : 's are'} saved on this device and will upload when sync works again.`;
+  const kept = `Deine ${waiting} neuen Antworten sind auf diesem Gerät gespeichert und werden später hochgeladen.`;
   switch (kind) {
-    case 'auth': return `Sync stopped: GitHub refused the token (expired, revoked or mistyped). ${kept} Tap to enter a new token.`;
-    case 'access': return `Sync stopped: the token can't reach ${repo}. Check the repository name, and that the token includes this repository with "Contents: Read and write". ${kept}`;
-    case 'public': return `Sync stopped: ${repo} is public. Reviews only sync to a private repository. Make it private on GitHub (Settings → Danger Zone → Change visibility). ${kept}`;
-    case 'ratelimit': return `GitHub asked to slow down; sync will retry later. ${kept}`;
-    case 'offline': return `Offline. ${waiting} waiting to upload.`;
-    default: return `Sync error. ${kept}`;
+    case 'auth': return `Abgleich gestoppt: GitHub lehnt den Token ab. ${kept} Tippe hier, um einen neuen einzutragen.`;
+    case 'access': return `Abgleich gestoppt: Der Token erreicht ${repo} nicht. Prüf den Namen und das Recht „Contents: Read and write“. ${kept}`;
+    case 'public': return `Abgleich gestoppt: ${repo} ist öffentlich. Dein Fortschritt geht nur in ein privates Repository. ${kept}`;
+    case 'ratelimit': return `GitHub bremst gerade. Der Abgleich versucht es später wieder. ${kept}`;
+    case 'offline': return `Offline. ${waiting} Antworten warten.`;
+    default: return `Fehler beim Abgleich. ${kept}`;
   }
 }
 
@@ -106,7 +106,7 @@ export class Sync {
   private again = false;
   private sinceSync = 0;
   private debounce: ReturnType<typeof setTimeout> | null = null;
-  status: SyncStatus = { state: 'off', message: 'Sync is not set up.', waiting: 0 };
+  status: SyncStatus = { state: 'off', message: 'Der Abgleich ist nicht eingerichtet.', waiting: 0 };
 
   private host: SyncHost;
   constructor(host: SyncHost) {
@@ -159,7 +159,7 @@ export class Sync {
     const cfg = await this.config();
     const lastOk = await getMeta<string>(db, 'sync_last_ok');
     if (!cfg) {
-      const s: SyncStatus = { state: 'off', message: 'Sync is not set up.', waiting: await outboxCount(db), lastOk };
+      const s: SyncStatus = { state: 'off', message: 'Der Abgleich ist nicht eingerichtet.', waiting: await outboxCount(db), lastOk };
       this.setStatus(s);
       return s;
     }
@@ -178,7 +178,7 @@ export class Sync {
       const waiting = await outboxCount(db);
       const s: SyncStatus = {
         state: kind, waiting, lastOk,
-        message: kind === 'error' ? `Sync error: ${(e as Error).message}. ${waiting} waiting to upload.` : describe(kind, cfg.repo, waiting),
+        message: kind === 'error' ? `Fehler beim Abgleich: ${(e as Error).message}. ${waiting} Antworten warten.` : describe(kind, cfg.repo, waiting),
       };
       this.setStatus(s);
       return s;

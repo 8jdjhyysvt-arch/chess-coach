@@ -289,6 +289,11 @@ def build_all(store: Store, settings: dict, app_out=None) -> dict:
                 ac["end"] = end[c["card_id"]]
             if c["card_id"] in pats:
                 ac["pat"] = pats[c["card_id"]]
+        from .niveau import karten_bewerten
+        niveau = karten_bewerten(cards, mistakes)  # Stufe, Tipp und Erklaerung pro Aufgabe
+        for ac in app["cards"]:
+            ac.update(niveau.get(ac["id"], {"lvl": 3}))
+        app["cards"].sort(key=lambda ac: ac["lvl"])  # leichte Aufgaben zuerst; innerhalb einer Stufe bleibt die Reihenfolge
         app["cards"] = leak_cards + app["cards"]  # leak cards first; the app takes at most 3 new ones a day
         # For the recent-games sets: the end of the latest analyzed game, and the latest session.
         app["games_to"] = max((epoch(g["ended_at"]) for g in analyzed), default=None)

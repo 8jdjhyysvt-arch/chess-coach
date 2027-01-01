@@ -55,6 +55,14 @@ def time_trouble_threshold(base_s: float, cards: dict) -> float:
     return min(cards["time_trouble_max_s"], cards["time_trouble_frac"] * base_s)
 
 
+def _short_mate(m: dict, cards: dict) -> bool:
+    """A missed mate in at most cards["short_mate_max"] moves stays a card even in a won game."""
+    s = m.get("score_before")
+    if not (isinstance(s, str) and s.startswith("M")) or (s[1] == "+") != (m.get("my_color") == "white"):
+        return False
+    return 1 <= int(s[2:]) <= cards.get("short_mate_max", 0)
+
+
 def card_exclusions(m: dict, cards: dict) -> list[str]:
     """Return every rule this mistake fails (empty list = eligible).
 
@@ -72,7 +80,7 @@ def card_exclusions(m: dict, cards: dict) -> list[str]:
     wb, wa = m["win_before"], m["win_after"]
     if wb < cards["decided_low"]:
         reasons.append("already_lost")
-    elif wb > cards["decided_high"] and wa >= cards["thrown_win_below"]:
+    elif wb > cards["decided_high"] and wa >= cards["thrown_win_below"] and not _short_mate(m, cards):
         reasons.append("already_won")
     clk = m.get("clock_before_s")
     if clk is not None and clk < time_trouble_threshold(m["base_s"], cards):

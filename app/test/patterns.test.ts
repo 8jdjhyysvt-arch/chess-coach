@@ -8,14 +8,14 @@ const row = (id: string, x: number, recent = { x: 0, n: 0 }, before = { x, n: 10
 test('patterns: most frequent first, empty ones left out, fixed names', () => {
   const t: PatternTc = { tc: 'all', games: 100, recent_games: 0, blunders: 50, none: 20, rows: [row('fork', 3), row('missed_mate', 0), row('free_piece', 9)] };
   assert.deepEqual(frequent(t).map((r) => r.id), ['free_piece', 'fork']);
-  assert.equal(patternLabel('free_piece'), 'Missed a free piece');
+  assert.equal(patternLabel('free_piece'), 'Ungedeckte Figur nicht geschlagen');
   assert.equal(patternLabel('new_one'), 'new_one');
 });
 
 test('patterns: lately is the two rates side by side, per 100 games', () => {
-  assert.equal(lately(row('fork', 30, { x: 6, n: 40 }, { x: 24, n: 300 }), 28), '15.0 per 100 games in the last 28 days, 8.0 before.');
-  assert.equal(lately(row('fork', 30), 28), 'No games in the last 28 days.');
-  assert.equal(lately(row('fork', 6, { x: 6, n: 40 }, { x: 0, n: 0 }), 28), '15.0 per 100 games in the last 28 days.');
+  assert.equal(lately(row('fork', 30, { x: 6, n: 40 }, { x: 24, n: 300 }), 28), '15,0 pro 100 Partien in den letzten 28 Tagen, davor 8,0.');
+  assert.equal(lately(row('fork', 30), 28), 'Keine Partien in den letzten 28 Tagen.');
+  assert.equal(lately(row('fork', 6, { x: 6, n: 40 }, { x: 0, n: 0 }), 28), '15,0 pro 100 Partien in den letzten 28 Tagen.');
 });
 
 test('days set aside: one plain sentence, nothing when there are none', async () => {

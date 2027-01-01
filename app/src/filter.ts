@@ -28,10 +28,10 @@ export function filterOptions(cards: AppCard[], started: (id: string) => boolean
     groups.set(k, (groups.get(k) ?? 0) + 1);
   }
   const opts: FilterOption[] = [
-    { value: 'all', label: 'All', fresh: fresh.length },
-    { value: 'recent', label: 'Most recent games', fresh: fresh.length },
-    { value: 'white', label: 'White', fresh: n('white') },
-    { value: 'black', label: 'Black', fresh: n('black') },
+    { value: 'all', label: 'Alle Partien', fresh: fresh.length },
+    { value: 'recent', label: 'Neueste Partien', fresh: fresh.length },
+    { value: 'white', label: 'Nur Weiß', fresh: n('white') },
+    { value: 'black', label: 'Nur Schwarz', fresh: n('black') },
   ];
   for (const [k, v] of [...groups].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) {
     const [, color, ...rest] = k.split(':');

@@ -10,15 +10,14 @@ import {
 } from './db.ts';
 import { dayKey, returnText } from './day.ts';
 import {
-  chooseDrillCards, chooseRecentCards, chooseSetCards, drillRank, counts, deriveSet, extraSetForecast, isComplete, isSetEvent, SET_SIZE,
+  chooseDrillCards, chooseRecentCards, chooseSetCards, drillRank, counts, deriveSet, isComplete, isSetEvent, SET_SIZE,
   newStartedTodayIn, nextStatus, type DaySet,
 } from './session.ts';
 import { DEFAULT_RULES, judge, rightMoves } from './leak.ts';
-import { filterOk, filterOptions, type FilterOption, type NewFilter } from './filter.ts';
+import { filterOk, filterOptions, type NewFilter } from './filter.ts';
 import { cleanSolves, secs } from './times.ts';
-import { END_TYPES } from './endgames.ts';
-import { patternLabel } from './patterns.ts';
-import { openPage, closePage, openPageName, type PageCtx } from './pages.ts';
+import { openPage, closePage, openPageName, type PageCtx, type PageName } from './seiten.ts';
+import { fig, mehr, prozent, STUFEN, TAGS } from './texte.ts';
 import { codeRepo, DEFAULT_API as CHECK_API, EXPECT_MS, mayAutoCheck, requestCheck, whenText, type CheckConfig } from './gamecheck.ts';
 import * as board from './board.ts';
 import {
@@ -43,6 +42,7 @@ interface Showing {
   attempts: number;
   failed: boolean; // wrong move, hint or solution in this showing
   hinted: boolean;
+  nudged: boolean; // the free hint (what to look for) was shown
   revealed: boolean;
   done: boolean;
   shownAt: number;
@@ -76,6 +76,9 @@ interface App {
   latestSession: { from: number; to: number; games: number } | null;
   dataTag: string | null; // SHA-256 of the loaded card file
 }
+
+/** At most this many reviews in a set while there are new cards: after a long break, every set still has something new. */
+const MAX_DUE = 3;
 
 let app: App;
 let sync: Sync;
@@ -132,18 +135,6 @@ function resetZoom() {
   // Changing the viewport rule makes WebKit re-apply it, which clamps the zoom to 1.
   meta.content = 'width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, viewport-fit=cover';
   setTimeout(() => { meta.content = c; }, 400);
-}
-
-function zoomText(): string {
-  const vv = window.visualViewport;
-  return vv ? `${vv.scale.toFixed(3)}${Math.abs(vv.scale - 1) >= 0.01 ? ' (zoomed in!)' : ''}` : 'unknown';
-}
-
-function rectText(sel: string): string {
-  const el = document.querySelector(sel);
-  if (!el) return 'not on screen';
-  const r = el.getBoundingClientRect();
-  return `x ${Math.round(r.left)}–${Math.round(r.right)}, y ${Math.round(r.top)}–${Math.round(r.bottom)}`;
 }
 
 // ---------- start-up, updates, migration
@@ -252,9 +243,11 @@ async function start() {
   };
   const nf = await getMeta<{ day: string; value: NewFilter }>(db, 'new_filter');
   if (nf?.day === today) app.filter = nf.value;
-  // The menu is a tile in the counts row (nothing tappable sits in the top strip, which iOS blurs).
-  $('#counts').addEventListener('click', (e) => {
-    if ((e.target as HTMLElement).closest('#menu')) openMenu();
+  $('#tabs').addEventListener('click', (e) => {
+    const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')?.dataset.go;
+    if (go === 'train') showTrain();
+    else if (go === 'mehr') openMenu();
+    else if (go) openPage(go as PageName, pageCtx());
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && (!app.sh || app.sh.done) && dayKey(new Date()) !== app.today) showNext();
@@ -308,29 +301,30 @@ function showSyncStatus(s: SyncStatus) {
 }
 
 function syncLine(s: SyncStatus): string {
-  const last = s.lastOk ? `Last synced ${new Date(s.lastOk).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}.` : 'Never synced.';
-  if (s.state === 'off') return `Not set up. ${s.waiting} review events waiting to upload.`;
-  if (s.state === 'ok') return `${last} ${s.waiting} waiting to upload.`;
-  if (s.state === 'syncing') return 'Syncing…';
+  const last = s.lastOk ? `Zuletzt ${new Date(s.lastOk).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}.` : 'Noch nie abgeglichen.';
+  if (s.state === 'off') return 'Nicht eingerichtet. Dein Fortschritt bleibt auf diesem Gerät.';
+  if (s.state === 'ok') return `${last} ${s.waiting} Antworten warten.`;
+  if (s.state === 'syncing') return 'Wird abgeglichen…';
   return `${s.message} ${last}`;
 }
 
 async function syncSettingsHtml(): Promise<string> {
   const cfg = await sync.config();
   const devApi = BUILD_ID === 'dev'
-    ? `<label class="muted small">API address (testing only)<input type="text" id="sync-api" value="${esc(cfg?.api ?? DEFAULT_API)}"></label>` : '';
+    ? `<label class="muted small">API-Adresse (nur zum Testen)<input type="text" id="sync-api" value="${esc(cfg?.api ?? DEFAULT_API)}"></label>` : '';
   return `
-    <h3>Sync with your other devices</h3>
+    <h3>Abgleich zwischen Geräten</h3>
+    <p class="muted small">Nur nötig, wenn du auf Handy und Computer trainierst. Du brauchst dafür ein zweites, privates GitHub-Repository und einen Token mit dem Recht „Contents: Read and write“ nur für dieses Repository.</p>
     <p id="sync-status" class="small">${esc(syncLine(sync.status))}</p>
-    <label class="muted small">Private repository (owner/name)
-      <input type="text" id="sync-repo" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(cfg?.repo ?? 'jakeb3ckman/chess-coach-progress')}"></label>
-    <label class="muted small">Token ${cfg ? `(saved, ends …${esc(cfg.token.slice(-4))}; paste a new one to replace it)` : ''}
+    <label class="muted small">Privates Repository (name/repository)
+      <input type="text" id="sync-repo" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(cfg?.repo ?? `${codeRepo(location).split('/')[0]}/chess-coach-progress`)}"></label>
+    <label class="muted small">Token ${cfg ? `(gespeichert, endet auf ${esc(cfg.token.slice(-4))})` : ''}
       <input type="text" id="sync-token" name="sync-key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
         data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" placeholder="github_pat_…"></label>
     ${devApi}
     <div class="buttons">
-      <button id="sync-save" class="primary">${cfg ? 'Save and sync' : 'Turn on sync'}</button>
-      ${cfg ? '<button id="sync-now" class="secondary">Sync now</button><button id="sync-remove" class="secondary">Remove token</button>' : ''}
+      <button id="sync-save" class="primary">${cfg ? 'Speichern und abgleichen' : 'Abgleich einschalten'}</button>
+      ${cfg ? '<button id="sync-now" class="secondary">Jetzt abgleichen</button><button id="sync-remove" class="secondary">Token löschen</button>' : ''}
     </div>`;
 }
 
@@ -342,16 +336,16 @@ function wireSyncSettings(dlg: HTMLDialogElement) {
     const token = q<HTMLInputElement>('#sync-token')!.value.trim() || old?.token || '';
     const api = q<HTMLInputElement>('#sync-api')?.value.trim() || undefined;
     const status = q('#sync-status')!;
-    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { status.textContent = 'Enter the repository as owner/name, e.g. jakeb3ckman/chess-coach-progress.'; return; }
-    if (!token) { status.textContent = 'Paste the token first.'; return; }
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { status.textContent = 'Bitte in der Form name/repository eingeben.'; return; }
+    if (!token) { status.textContent = 'Bitte zuerst den Token einfügen.'; return; }
     await sync.saveConfig({ repo, token, ...(api && api !== DEFAULT_API ? { api } : {}) });
-    status.textContent = 'Syncing…';
+    status.textContent = 'Wird abgeglichen…';
     const s = await sync.run();
     status.textContent = syncLine(s);
     if (s.state === 'ok') q<HTMLInputElement>('#sync-token')!.value = '';
   });
   q('#sync-now')?.addEventListener('click', async () => {
-    q('#sync-status')!.textContent = 'Syncing…';
+    q('#sync-status')!.textContent = 'Wird abgeglichen…';
     q('#sync-status')!.textContent = syncLine(await sync.run());
   });
   q('#sync-remove')?.addEventListener('click', async () => {
@@ -416,7 +410,7 @@ function pickSet(now: Date): { ids: string[]; fresh: number; reviews: number; wa
     const due = chooseSetCards(app.cards, app.states, now, Infinity, ex, 0, () => false).due;
     return { ids: r.ids, fresh: r.fresh, reviews: r.reviews, waiting: due.filter((id) => !r.ids.includes(id)).length };
   }
-  const p = chooseSetCards(app.cards, app.states, now, SET_SIZE, ex, opening, filterOk(app.filter));
+  const p = chooseSetCards(app.cards, app.states, now, SET_SIZE, ex, opening, filterOk(app.filter), MAX_DUE);
   return { ids: [...p.due, ...p.fresh], fresh: p.fresh.length, reviews: p.due.length, waiting: p.waiting };
 }
 
@@ -448,18 +442,12 @@ async function setFilter(value: NewFilter) {
   await setMeta(app.db, 'new_filter', { day: app.today, value });
 }
 
-/** "New cards: All / White / Black / an opening" (due reviews always come). */
+/** Which games the new cards come from (reviews that are due always come). */
 function filterSelect(): string {
-  const opts = filterOptions(app.cards, (id) => app.states.has(id));
+  const opts = filterOptions(app.cards, (id) => app.states.has(id)).filter((o) => !o.group);
   if (!opts[0].fresh) return '';
-  if (!opts.some((o) => o.value === app.filter)) opts.push({ value: app.filter, label: 'Earlier choice', fresh: 0 });
-  const opt = (o: FilterOption) => `<option value="${esc(o.value)}"${o.value === app.filter ? ' selected' : ''}>${esc(o.label)}${o.value === 'recent' ? '' : ` · ${o.fresh.toLocaleString()} new`}</option>`;
-  const grp = (c: 'white' | 'black') => `<optgroup label="Openings as ${c === 'white' ? 'White' : 'Black'}">${opts.filter((o) => o.group === c).map(opt).join('')}</optgroup>`;
-  return `<label class="nf">New cards
-    <select id="nf">${opts.filter((o) => !o.group).map(opt).join('')}${grp('white')}${grp('black')}</select></label>
-    <p class="muted small nf-note">${app.filter === 'recent'
-      ? 'The whole set comes from your newest games, going back until it is full. Reviews from older games wait.'
-      : 'Applies to new cards only; reviews that are due always come.'}</p>`;
+  return `<label class="nf">Neue Aufgaben aus
+    <select id="nf">${opts.map((o) => `<option value="${esc(o.value)}"${o.value === app.filter ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label>`;
 }
 
 /** New leak cards still allowed today (at most leak_cards_per_day, inside the 10 new). */
@@ -469,35 +457,26 @@ function openingAllowed(day: string): number {
 
 function renderCounts() {
   const c = counts(app.set);
-  const tile = (s: Status, label: string) => `<div class="cnt ${s}"><span class="lbl">${label}</span><b>${c[s]}</b></div>`;
-  $('#counts').innerHTML = tile('remaining', 'Remaining') + tile('missed', 'Missed') + tile('unsure', 'Unsure') + tile('known', 'Known')
-    + `<button class="cnt menu" id="menu" aria-label="Menu"><span class="lbl">Menu</span><b>☰</b></button>`;
+  const tile = (s: Status, label: string) => `<div class="cnt ${s}"><b>${c[s]}</b><span class="lbl">${label}</span></div>`;
+  $('#counts').innerHTML = tile('remaining', 'offen') + tile('missed', 'falsch') + tile('unsure', 'fast') + tile('known', 'gekonnt');
+  const n = app.set.cards.length;
+  $('#counts').style.setProperty('--done', n ? `${(100 * c.known) / n}%` : '0%');
 }
 
-// ---------- menu: Train / Openings / Insights / Settings
+// ---------- menu
 
 function openMenu() {
   const dlg = $('#menu-sheet') as HTMLDialogElement;
   dlg.innerHTML = `<div class="menu-list">
-      <button data-go="train" class="secondary">Train</button>
-      <button data-go="recent" class="secondary">Recent games</button>
-      <button data-go="today" class="secondary">Today</button>
-      <button data-go="progress" class="secondary">Progress</button>
-      <button data-go="openings" class="secondary">Openings</button>
-      <button data-go="patterns" class="secondary">Patterns</button>
-      <button data-go="endgames" class="secondary">Endgames</button>
-      <button data-go="insights" class="secondary">Insights</button>
-      <button data-go="settings" class="secondary">Settings</button>
-      <button data-go="close" class="link">Close</button></div>`;
+      <button data-go="recent" class="secondary">Letzte Partien üben</button>
+      <button data-go="settings" class="secondary">Einstellungen</button>
+      <button data-go="close" class="link">Schließen</button></div>`;
   dlg.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => {
     dlg.close();
-    const go = b.dataset.go;
-    if (go === 'train') showTrain();
-    else if (go === 'openings' || go === 'insights' || go === 'progress' || go === 'today' || go === 'endgames' || go === 'patterns') openPage(go, pageCtx());
-    else if (go === 'settings') openSettings();
-    else if (go === 'recent') openRecent();
+    if (b.dataset.go === 'settings') void openSettings();
+    else if (b.dataset.go === 'recent') void openRecent();
   }));
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // tap outside closes
+  dlg.onclick = (e) => { if (e.target === dlg) dlg.close(); }; // tap outside closes
   dlg.showModal();
 }
 
@@ -526,17 +505,6 @@ function idleBoard() {
   board.idle(app.cg);
 }
 
-async function firstTryRate(): Promise<{ rate: number; n: number }> {
-  // Share of scheduling answers that were right, over the last 14 study days.
-  let right = 0, n = 0;
-  const now = Date.now();
-  for (let d = 0; d < 14; d++) {
-    const evs = await eventsForDay(app.db, dayKey(new Date(now - d * 86_400_000)));
-    for (const e of evs) if (e.v === 2 && e.sched) { n++; if ((e.rating ?? 1) >= Rating.Good) right++; }
-  }
-  return { rate: n >= 5 ? right / n : 0.5, n };
-}
-
 async function showComplete() {
   markFirstScreen();
   idleBoard();
@@ -545,41 +513,36 @@ async function showComplete() {
   const pick = pickSet(new Date());
   const more = pick.ids.length;
   let html: string;
-  if (set.cards.length === 0) {
-    banner('done', 'Nothing to review right now.');
+  if (!app.cards.length) {
+    banner('prompt', 'Noch keine Aufgaben');
+    html = `<p>Deine Partien sind noch nicht ausgewertet. Der erste Lauf auf GitHub kann je nach Zahl deiner Partien einige Stunden dauern.</p>
+      <p class="muted">Den Stand siehst du in deinem Repository unter „Actions“. Öffne diese Seite danach einfach noch einmal.</p>`;
+  } else if (set.cards.length === 0) {
+    banner('done', 'Gerade gibt es nichts zu üben.');
     html = '';
   } else {
     const firstTry = set.cards.filter((id) => (set.showings[id] ?? 0) <= 1).length;
-    banner('done', `✓ Set ${set.round > 1 ? set.round + ' ' : ''}complete`);
-    html = `<p class="big">${set.cards.length === 1 ? 'The card was' : `All ${set.cards.length} cards were`} answered correctly.</p>
-      <p>${firstTry} right on the first try, ${set.cards.length - firstTry} needed more than one showing.</p>`;
+    banner('done', '✓ Geschafft!');
+    html = `<p class="big">${firstTry} von ${set.cards.length} beim ersten Mal richtig.</p>`;
+    if (firstTry < set.cards.length) html += '<p class="muted">Die anderen kommen bald wieder, damit sie sitzen.</p>';
   }
   if (more) {
-    const { rate, n } = await firstTryRate();
-    const f = extraSetForecast(pick.fresh, rate);
     const parts = [];
-    if (pick.fresh) parts.push(`${pick.fresh} new card${pick.fresh === 1 ? '' : 's'}`);
-    if (pick.reviews) parts.push(`${pick.reviews} review${pick.reviews === 1 ? '' : 's'} due now`);
-    html += `<div class="forecast"><p><b>Another set:</b> ${parts.join(' and ')}.</p>`;
-    if (pick.waiting) html += `<p class="muted">${pick.waiting} more review${pick.waiting === 1 ? ' is' : 's are'} due after that. They wait until you start a set; nothing is added on its own.</p>`;
-    if (pick.fresh) {
-      html += `<p class="muted">The new cards add about <b>${f.tomorrow}</b> review${f.tomorrow === 1 ? '' : 's'} tomorrow and <b>${f.dayAfter}</b> the day after
-        (a miss comes back tomorrow, a right first answer in 2 days; based on ${n >= 5 ? `your first-try rate of ${Math.round(rate * 100)}% over the last 14 days` : 'an assumed 50% first-try rate until you have more reviews'}).</p>`;
-    }
-    html += `</div>`;
+    if (pick.fresh) parts.push(mehr(pick.fresh, 'neue Aufgabe', 'neue Aufgaben'));
+    if (pick.reviews) parts.push(mehr(pick.reviews, 'Wiederholung', 'Wiederholungen'));
+    html += `<p class="muted">Nächste Runde: ${parts.join(' und ')}.</p>`;
   } else if (set.cards.length) {
-    html += `<p class="muted">No more cards right now${app.filter === 'all' ? '' : ' with this choice of new cards'}. The next set is ready tomorrow after 4 a.m.</p>`;
+    html += `<p class="muted">Mehr gibt es gerade nicht${app.filter === 'all' ? '' : ' mit dieser Auswahl'}. Morgen früh geht es weiter.</p>`;
   }
   $('#info').innerHTML = html + filterSelect();
   $('#info').querySelector<HTMLSelectElement>('#nf')?.addEventListener('change', async (e) => {
     await setFilter((e.target as HTMLSelectElement).value);
     showComplete();
   });
-  $('#actions').innerHTML = `<div class="buttons">${more ? '<button id="another" class="primary">Start another set</button>' : ''}
-    <button id="from-recent" class="secondary">Set from recent games</button>
-    ${set.cards.length ? '<button id="see-progress" class="secondary">See your progress</button>' : ''}</div>`;
-  $('#from-recent').addEventListener('click', () => void openRecent());
-  $('#see-progress')?.addEventListener('click', () => openPage('progress', pageCtx()));
+  $('#actions').innerHTML = app.cards.length ? `<div class="buttons">
+    <button id="from-recent" class="secondary">Letzte Partien</button>
+    ${more ? '<button id="another" class="primary">Noch eine Runde</button>' : ''}</div>` : '';
+  $('#from-recent')?.addEventListener('click', () => void openRecent());
   $('#another')?.addEventListener('click', async () => {
     $('#another').setAttribute('disabled', '');
     await startSet(set.round + 1, pick.ids);
@@ -595,11 +558,11 @@ function recentChoices(now: Date) {
   const ls = app.latestSession;
   const out: { key: string; since: number; label: string; sub: string }[] = [];
   if (ls) {
-    out.push({ key: 'latest', since: ls.from, label: 'Latest games',
-      sub: ls.games === 1 ? `1 game, ended ${whenText(ls.to, now)}` : `${ls.games} games in a row, the last ended ${whenText(ls.to, now)}` });
+    out.push({ key: 'latest', since: ls.from, label: 'Zuletzt gespielt',
+      sub: `${mehr(ls.games, 'Partie', 'Partien')}, die letzte ${whenText(ls.to, now)}` });
   }
-  out.push({ key: '7', since: s - 7 * 86_400, label: 'Last 7 days', sub: 'Games that ended in the last 7 days' });
-  out.push({ key: '14', since: s - 14 * 86_400, label: 'Last 14 days', sub: 'Games that ended in the last 14 days' });
+  out.push({ key: '7', since: s - 7 * 86_400, label: 'Letzte 7 Tage', sub: 'Alle Partien dieser Woche' });
+  out.push({ key: '30', since: s - 30 * 86_400, label: 'Letzte 30 Tage', sub: 'Alle Partien des letzten Monats' });
   return out;
 }
 
@@ -614,26 +577,24 @@ function pageCtx(): PageCtx {
       drillStart: (sel) => void startChosen(() => chooseDrillCards(app.cards, app.states, new Date(), SET_SIZE, sel, cardsInTodaysSets(), openingAllowed(app.today))),
     },
     fresh: {
-      line: () => checkLine(new Date(), 'numbers'),
+      line: () => checkLine(new Date()),
       canAsk: async () => !!(await getMeta<CheckConfig>(app.db, 'gamecheck'))?.token,
       ask: () => checkGames(true),
-      openSettings: () => void openSettings().then(() => document.querySelector('#check-token')?.scrollIntoView({ block: 'center' })),
+      openSettings: () => void openSettings(),
     },
   };
 }
 
-async function checkLine(now: Date, what: 'cards' | 'numbers' = 'cards'): Promise<string> {
+async function checkLine(now: Date): Promise<string> {
   const cfg = await getMeta<CheckConfig>(app.db, 'gamecheck');
-  const W = what === 'cards' ? 'Cards include' : 'These numbers include';
-  const w = what === 'cards' ? 'cards' : 'numbers';
-  const upTo = app.gamesTo ? `${W} your games up to <b>${esc(whenText(app.gamesTo, now))}</b>.` : '';
-  if (!cfg?.token) return what === 'cards' ? `${upTo} New games arrive a few times a day. To get them a few minutes after a game, set up “Check for new games” in Settings.` : upTo;
+  const upTo = app.gamesTo ? `Ausgewertet sind deine Partien bis <b>${esc(whenText(app.gamesTo, now))}</b>.` : 'Es ist noch keine Partie ausgewertet.';
+  if (!cfg?.token) return `${upTo} Neue Partien kommen automatisch dazu, mehrmals am Tag.`;
   const last = await getMeta<number>(app.db, 'gamecheck_last');
   if (!last) return upTo;
-  const at = whenText(last / 1000, now);
+  const at = esc(whenText(last / 1000, now));
   return now.getTime() - last < EXPECT_MS
-    ? `${upTo} Asked for a check ${esc(at)}. New ${w}, if there are new games, arrive 6 to 8 minutes after that; this screen updates by itself.`
-    : `${upTo} Last check ${esc(at)}: no new games were found.`;
+    ? `${upTo} Abfrage gestartet: ${at}. Neue Aufgaben brauchen ein paar Minuten und erscheinen dann von selbst.`
+    : `${upTo} Letzte Abfrage: ${at}. Keine neuen Partien gefunden.`;
 }
 
 async function openRecent() {
@@ -644,23 +605,21 @@ async function openRecent() {
   const rows = recentChoices(now).map((c) => ({ ...c, pick: chooseRecentCards(app.cards, app.states, now, Infinity, c.since, ex, openingAllowed(app.today)) }));
   const unfinished = app.set.round > 0 && !isComplete(app.set) && !app.pendingSet ? app.set.order.length : 0;
   dlg.innerHTML = `
-    <h2>Recent games</h2>
+    <h2>Letzte Partien üben</h2>
     <p class="small" id="check-line">${await checkLine(now)}</p>
-    ${cfg?.token ? '<div class="buttons"><button id="check-now" class="secondary">Check for new games now</button></div>' : ''}
-    <h3>Start a set from</h3>
+    ${cfg?.token ? '<div class="buttons"><button id="check-now" class="secondary">Jetzt nach neuen Partien suchen</button></div>' : ''}
     <div class="list">${rows.map((r) => `
       <button class="item" data-recent="${r.key}" ${r.pick.ids.length ? '' : 'disabled'}>
-        <div class="top"><span class="name">${r.label}</span><span class="num">${plural(r.pick.ids.length, 'card')}</span></div>
-        <div class="sub">${esc(r.sub)}${r.pick.ids.length ? ` · ${r.pick.fresh} new, ${r.pick.reviews} to review` : ' · nothing to train'}</div>
+        <div class="top"><span class="name">${r.label}</span><span class="num">${r.pick.ids.length ? mehr(r.pick.ids.length, 'Aufgabe', 'Aufgaben') : 'nichts offen'}</span></div>
+        <div class="sub">${esc(r.sub)}</div>
       </button>`).join('')}</div>
-    <p class="muted small">A set takes up to ${SET_SIZE} of these, newest game first: cards you haven’t trained, cards that are due, and cards you got wrong again in a game since you last trained them.
-      Your other reviews wait.${unfinished ? ` The ${plural(unfinished, 'card')} left in your current set also wait and come back in a later set.` : ''}</p>
-    <div class="buttons"><button id="recent-close" class="primary">Close</button></div>`;
+    <p class="muted small">Eine Runde hat bis zu ${SET_SIZE} Aufgaben, die neuesten Partien zuerst.${unfinished ? ' Deine angefangene Runde kommt später wieder.' : ''}</p>
+    <div class="buttons"><button id="recent-close" class="secondary">Schließen</button></div>`;
   dlg.dataset.view = 'recent';
   dlg.addEventListener('close', () => { delete dlg.dataset.view; }, { once: true });
   $('#recent-close').addEventListener('click', () => dlg.close());
   $('#check-now')?.addEventListener('click', async () => {
-    $('#check-line').textContent = 'Asking GitHub…';
+    $('#check-line').textContent = 'GitHub wird gefragt…';
     const msg = await checkGames(true);
     $('#check-line').innerHTML = msg ? esc(msg) : await checkLine(new Date());
   });
@@ -724,7 +683,7 @@ function watchForData() {
       const dlg = $('#settings') as HTMLDialogElement;
       if (dlg.open && dlg.dataset.view === 'recent') $('#check-line').innerHTML = await checkLine(new Date());
       const pf = document.querySelector('#p-fresh');
-      if (pf) pf.innerHTML = await checkLine(new Date(), 'numbers');
+      if (pf) pf.innerHTML = await checkLine(new Date());
       return;
     }
     if (document.visibilityState === 'visible') void lookForNewData();
@@ -762,7 +721,7 @@ function setupGameCheck() {
   onOpen();
   void getMeta<number>(app.db, 'gamecheck_last').then((last) => { if (last && Date.now() - last < EXPECT_MS) watchForData(); });
   const page = sessionStorage.getItem('reopen_page');
-  if (page === 'openings' || page === 'insights' || page === 'progress' || page === 'today' || page === 'endgames' || page === 'patterns') {
+  if (page === 'progress' || page === 'today' || page === 'patterns') {
     sessionStorage.removeItem('reopen_page');
     openPage(page, pageCtx());
   }
@@ -776,19 +735,19 @@ async function checkSettingsHtml(): Promise<string> {
   const cfg = await getMeta<CheckConfig>(app.db, 'gamecheck');
   const repo = cfg?.repo ?? codeRepo(location);
   const devApi = BUILD_ID === 'dev'
-    ? `<label class="muted small">API address (testing only)<input type="text" id="check-api" value="${esc(cfg?.api ?? CHECK_API)}"></label>` : '';
+    ? `<label class="muted small">API-Adresse (nur zum Testen)<input type="text" id="check-api" value="${esc(cfg?.api ?? CHECK_API)}"></label>` : '';
   return `
-    <h3>Check for new games</h3>
-    <p class="muted small">New games normally become cards a few times a day. With a token here, the app asks GitHub to check when you open it (at most every 10 minutes) and from Menu → Recent games; a game you just finished is ready about 6 minutes later.
-      The token can only start that check in <b>${esc(repo)}</b> (“Actions: read and write” on that one repository). It can’t change code, data or your reviews, and it stays on this device.</p>
-    <p id="check-status" class="small">${cfg?.token ? `On. Token saved, ends …${esc(cfg.token.slice(-4))}.` : 'Off.'}</p>
-    <label class="muted small">Token ${cfg?.token ? '(paste a new one to replace it)' : ''}
+    <h3>Neue Partien sofort holen</h3>
+    <p class="muted small">Optional. Ohne Token kommen neue Partien mehrmals am Tag von selbst. Mit Token fragt die App beim Öffnen nach, und deine letzte Partie ist nach einigen Minuten da.
+      Der Token braucht nur das Recht „Actions: Read and write“ für <b>${esc(repo)}</b> und bleibt auf diesem Gerät.</p>
+    <p id="check-status" class="small">${cfg?.token ? `An. Token endet auf ${esc(cfg.token.slice(-4))}.` : 'Aus.'}</p>
+    <label class="muted small">Token ${cfg?.token ? '(neuen einfügen, um ihn zu ersetzen)' : ''}
       <input type="text" id="check-token" name="check-key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
         data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" placeholder="github_pat_…"></label>
     ${devApi}
     <div class="buttons">
-      <button id="check-save" class="primary">${cfg?.token ? 'Save and check now' : 'Turn on'}</button>
-      ${cfg?.token ? '<button id="check-remove" class="secondary">Remove token</button>' : ''}
+      <button id="check-save" class="primary">${cfg?.token ? 'Speichern und suchen' : 'Einschalten'}</button>
+      ${cfg?.token ? '<button id="check-remove" class="secondary">Token löschen</button>' : ''}
     </div>`;
 }
 
@@ -799,18 +758,18 @@ function wireCheckSettings(dlg: HTMLDialogElement) {
     const token = q<HTMLInputElement>('#check-token')!.value.trim() || old?.token || '';
     const api = q<HTMLInputElement>('#check-api')?.value.trim() || undefined;
     const status = q('#check-status')!;
-    if (!token) { status.textContent = 'Paste the token first.'; return; }
+    if (!token) { status.textContent = 'Bitte zuerst den Token einfügen.'; return; }
     const cfg: CheckConfig = { repo: old?.repo ?? codeRepo(location), token, ...(api && api !== CHECK_API ? { api } : {}) };
-    status.textContent = 'Asking GitHub…';
+    status.textContent = 'GitHub wird gefragt…';
     // The token is only saved once GitHub has accepted it (or when offline, to try later).
     const res = await requestCheck(cfg);
     if (!res.ok && res.kind !== 'offline') { status.textContent = res.message; return; }
     await setMeta(app.db, 'gamecheck', cfg);
     q<HTMLInputElement>('#check-token')!.value = '';
-    if (!res.ok) { status.textContent = `Saved (ends …${token.slice(-4)}). ${res.message}`; return; }
+    if (!res.ok) { status.textContent = `Gespeichert. ${res.message}`; return; }
     await setMeta(app.db, 'gamecheck_last', Date.now());
     watchForData();
-    status.textContent = `On. GitHub accepted the token (ends …${token.slice(-4)}) and started a check.`;
+    status.textContent = 'An. GitHub sucht jetzt nach neuen Partien.';
   });
   q('#check-remove')?.addEventListener('click', async () => {
     await setMeta(app.db, 'gamecheck', null);
@@ -822,9 +781,9 @@ function wireCheckSettings(dlg: HTMLDialogElement) {
 function showPaused() {
   idleBoard();
   renderCounts();
-  banner('prompt', 'Set saved');
-  $('#info').innerHTML = `<p>${app.set.order.length} card${app.set.order.length === 1 ? '' : 's'} left in this set. Your place is saved.</p>`;
-  $('#actions').innerHTML = `<div class="buttons"><button id="resume" class="primary">Resume</button></div>`;
+  banner('prompt', 'Runde gespeichert');
+  $('#info').innerHTML = `<p>Noch ${mehr(app.set.order.length, 'Aufgabe', 'Aufgaben')} in dieser Runde.</p>`;
+  $('#actions').innerHTML = `<div class="buttons"><button id="resume" class="primary">Weitermachen</button></div>`;
   $('#resume').addEventListener('click', async () => {
     await setMeta(app.db, 'paused', null);
     showNext();
@@ -853,34 +812,23 @@ function showCard(card: AppCard) {
   app.sh = {
     card, n,
     first: !scheduledToday(st, app.today),
-    attempts: 0, failed: false, hinted: false, revealed: false, done: false,
+    attempts: 0, failed: false, hinted: false, nudged: false, revealed: false, done: false,
     shownAt: performance.now(),
     lines: { best: lineSteps(card.fen, card.line), ref: refSteps(card) },
     view: { line: 'best', idx: -1 },
   };
   setPosition(card.fen, card.prev, true);
-  const side = card.color === 'white' ? 'White' : 'Black';
-  banner('prompt', `${side} to move. Find the best move.`);
+  banner('prompt', `Du spielst ${card.color === 'white' ? 'Weiß' : 'Schwarz'}. Was ist dein bester Zug?`);
   const status = app.set.status[card.id] ?? 'remaining';
-  const where = status === 'missed' ? 'You missed this one earlier today.' : status === 'unsure' ? 'Once more to make it Known.' : (st ? 'Review' : 'New card');
-  const k = card.occ.length;
+  const where = status === 'missed' ? 'Noch einmal, eben war es falsch' : status === 'unsure' ? 'Noch einmal richtig, dann sitzt es' : (st ? 'Wiederholung' : 'Neu');
+  const stufe = card.deck === 'opening' ? 0 : card.lvl ?? 3;
   $('#info').innerHTML = `
-    <p class="muted">${where} · from your ${esc(card.occ[0].tc)} game, ${esc(card.occ[0].at)}${k > 1 ? ` · missed in ${k} games` : ''}</p>
-    <p id="toolnote" class="muted"></p>
-    ${app.pendingSet ? filterSelect() : ''}`;
-  // The day's first set isn't saved until the first answer, so it can still be re-chosen.
-  $('#info').querySelector<HTMLSelectElement>('#nf')?.addEventListener('change', async (e) => {
-    await setFilter((e.target as HTMLSelectElement).value);
-    if (!app.pendingSet || app.sh?.attempts) return;
-    const p = app.pendingSet;
-    app.pendingSet = undefined;
-    app.dayEvents = app.dayEvents.filter((x) => x !== p);
-    rederive();
-    showNext();
-  });
-  $('#actions').innerHTML = `<p class="later"><button id="later" class="link">Finish later</button></p>`;
-  $('#later').addEventListener('click', finishLater);
+    <p class="meta"><span class="stufe s${stufe}">${stufe ? STUFEN[stufe] : 'Eröffnung'}</span><span>${where} · deine Partie vom ${datum(card.occ[0].at)}</span></p>
+    <p id="toolnote" aria-live="polite"></p>`;
+  showTools();
 }
+
+const datum = (iso: string) => iso.split('-').reverse().map(Number).join('.');
 
 function refSteps(card: AppCard): LineStep[] {
   if (!card.game.refutation) return [];
@@ -960,7 +908,7 @@ async function onMove(orig: Key, dest: Key) {
       const status = nextStatus(app.set.status[card.id] ?? 'remaining', true);
       if (sh.first) await setMeta(app.db, 'pending_grade', { day: app.today, card: card.id }); // Next / Too easy decides
       const e = ev('move', { attempt: sh.attempts, move_played: uci, correct: true, status_after: status });
-      if (sh.attempts === 1 && !sh.hinted) sh.clean = { id: e.id, ms: e.ms! };
+      if (sh.attempts === 1 && !sh.nudged) sh.clean = { id: e.id, ms: e.ms! };
       await commit([e]);
     } else {
       await commit([ev('move', { attempt: sh.attempts, move_played: uci, correct: true, status_after: 'missed' })]);
@@ -977,9 +925,8 @@ async function onMove(orig: Key, dest: Key) {
   await commit([e], f.sched ? Rating.Again : null);
   const leakCard = card.deck === 'opening';
   banner('wrong', verdict.kind === 'habit'
-    ? (leakCard ? "✗ That's the move you usually play here." : "✗ That's the move you played in the game.")
-    : verdict.kind === 'playable' ? `✗ Playable, but there's better (−${verdict.behind.toFixed(1)} Win%). Try again.`
-    : leakCard ? '✗ Not one of the good moves. Try again.' : '✗ Not the best move. Try again.');
+    ? (leakCard ? 'Das spielst du hier meistens. Es gibt Besseres.' : 'Das war dein Zug in der Partie. Es gibt Besseres.')
+    : verdict.kind === 'playable' ? 'Spielbar, aber es gibt Besseres.' : 'Nicht der beste Zug. Versuch es noch einmal.');
   showTools();
   setTimeout(() => {
     if (app.sh === sh && !sh.done) setPosition(card.fen, card.prev, true, toolShapes());
@@ -994,35 +941,32 @@ function toolShapes(): DrawShape[] {
 }
 
 function showTools() {
+  const sh = app.sh!;
+  const free = !sh.nudged && !!sh.card.hint; // the first hint only says what to look for and costs nothing
   $('#actions').innerHTML = `<div class="buttons three">
-      <button id="t-hint" class="secondary">Hint</button>
-      <button id="t-sol" class="secondary">Solution</button>
-      <button id="t-mine" class="secondary">My move</button></div>
-    <p class="later"><button id="later" class="link">Finish later</button></p>`;
+      <button id="t-hint" class="secondary"${sh.hinted ? ' disabled' : ''}>${free ? 'Tipp' : 'Figur zeigen'}</button>
+      <button id="t-sol" class="secondary">Lösung</button></div>
+    <p class="later"><button id="later" class="link">Später weitermachen</button></p>`;
   $('#t-hint').addEventListener('click', onHint);
   $('#t-sol').addEventListener('click', onSolution);
-  $('#t-mine').addEventListener('click', onMyMove);
   $('#later').addEventListener('click', finishLater);
 }
 
 async function onHint() {
   const sh = app.sh!;
-  if (sh.done) return;
+  if (sh.done || sh.hinted) return;
+  if (!sh.nudged && sh.card.hint) {
+    sh.nudged = true;
+    $('#toolnote').textContent = sh.card.hint;
+    showTools();
+    return;
+  }
   const f = failOnce();
   sh.hinted = true;
   await commit([ev('hint', { status_after: f.status, sched: f.sched, rating: f.sched ? Rating.Again : undefined })], f.sched ? Rating.Again : null);
-  const from = sh.card.solution.slice(0, 2);
-  $('#toolnote').textContent = `Hint: the piece on ${from} moves.`;
+  $('#toolnote').textContent = `Zieh die Figur auf ${sh.card.solution.slice(0, 2)}.`;
+  showTools();
   setPosition(sh.card.fen, sh.card.prev, true, toolShapes());
-}
-
-async function onMyMove() {
-  const sh = app.sh!;
-  if (sh.done) return;
-  await commit([ev('mymove', {})]);
-  const g = sh.card.game.move;
-  $('#toolnote').textContent = `In the game you played ${sanOf(sh.card.fen, g)}.`;
-  setPosition(sh.card.fen, sh.card.prev, true, [...toolShapes(), ...arrow(g, 'mine')]);
 }
 
 async function onSolution() {
@@ -1037,63 +981,42 @@ async function onSolution() {
 
 // ---------- after the card is solved or revealed
 
-function evalWords(e: string): string {
-  if (e.startsWith('-M')) return `mated in ${e.slice(2)}`;
-  if (e.startsWith('M')) return `mate in ${e.slice(1)}`;
-  return e.replace('-', '−');
-}
-
 function lineChips(which: 'best' | 'ref'): string {
-  return app.sh!.lines[which].map((s, i) => `<button class="mv" data-line="${which}" data-i="${i}">${esc(s.label)}</button>`).join('');
+  return app.sh!.lines[which].map((s, i) => `<button class="mv" data-line="${which}" data-i="${i}">${esc(fig(s.label))}</button>`).join('');
 }
 
 async function showAnswer() {
   const sh = app.sh!;
   const card = sh.card;
-  const best = sanOf(card.fen, card.solution);
   const g = card.game;
-  const gameSan = sanOf(card.fen, g.move);
-  const st = app.states.get(card.id);
-  countsThin(true);
+  const best = fig(sanOf(card.fen, card.solution));
+  const gameSan = fig(sanOf(card.fen, g.move));
   const leakCard = card.deck === 'opening';
   const goodOther = leakCard && sh.attempt && sh.attempt !== card.solution && rightMoves(card).includes(sh.attempt) && !sh.revealed;
-  const shown = goodOther ? sanOf(card.fen, sh.attempt!) : best;
-  const word = leakCard ? 'Good move' : 'Solved';
-  if (sh.revealed) banner('revealed', `Solution: <b>${esc(best)}</b>`);
-  else if (!sh.failed) banner('done', `✓ ${word}: ${esc(shown)}`);
-  else banner('done', `✓ ${word}: ${esc(shown)} <span class="sub">(counts as missed)</span>`);
-  // Leak cards: the other right answers, from the position pass.
-  const others = leakCard ? rightMoves(card).filter((u) => u !== card.solution).map((u) => sanOf(card.fen, u)) : [];
-  const bestLabel = others.length ? `Best line · also good: ${others.map(esc).join(', ')}` : 'Best line';
-  const played = leakCard
-    ? `You usually play <b>${esc(gameSan)}</b> (${card.occ.filter((o) => o.move === g.move).length}×)`
-    : `You played <b>${esc(gameSan)}</b>`;
-  const r = leakCard ? g.record : undefined;
-  const recLine = r ? `<div class="rec">Your results with ${esc(gameSan)}: ${plural(r.w, 'win')}, ${plural(r.d, 'draw')}, ${plural(r.l, 'loss', 'losses')}</div>` : '';
+  const shown = goodOther ? fig(sanOf(card.fen, sh.attempt!)) : best;
+  countsThin(true);
+  if (sh.revealed) banner('revealed', `Lösung: <b>${esc(best)}</b>`);
+  else if (!sh.failed) banner('done', `✓ Richtig: ${esc(shown)}`);
+  else banner('done', `✓ Jetzt richtig: ${esc(shown)}`);
   if (sh.clean) void showTime(sh, sh.clean);
-
-  const tags = [card.color === 'white' ? 'White' : 'Black', ...card.tags];
-  for (const p of card.pat ?? []) tags.push(patternLabel(p).toLowerCase());
-  if (card.end && END_TYPES[card.end]) tags.push(`endgame: ${END_TYPES[card.end].name.toLowerCase()}`);
-  if (st && st.habit > 0) tags.push(`habit ×${st.habit}`);
+  const others = leakCard ? rightMoves(card).filter((u) => u !== card.solution).map((u) => fig(sanOf(card.fen, u))) : [];
   const analysis = `https://lichess.org/analysis/standard/${card.fen.replace(/ /g, '_')}?color=${card.color}`;
-  const drop = (g.win_before - g.win_after).toFixed(1);
-  // One block for the game move and its refutation: they share one evaluation.
-  const refChips = sh.lines.ref.length
-    ? `<div class="moves">${lineChips('ref')}</div>`
-    : `<p class="muted small">Refutation line not computed yet.</p>`;
+  const chips = (w: 'best' | 'ref') => `<div class="moves">${lineChips(w)}</div>`;
+  const tags = card.tags.filter((t) => TAGS[t]).map((t) => `<span class="tag">${TAGS[t]}</span>`).join('');
   $('#info').innerHTML = `
     <div id="essential">
-      <div class="row"><span class="what">${bestLabel}</span><span class="ev">${esc(evalWords(card.best_eval))}</span></div>
-      <div class="moves">${lineChips('best')}</div>
-      <div class="row"><span class="what">${played}${sh.lines.ref.length ? ', refuted by' : ''}</span><span class="ev">${esc(evalWords(g.eval))}</span></div>
-      ${refChips}
-      ${recLine}
+      <div class="zug gut"><p class="kopf">Bester Zug <b>${esc(best)}</b></p>
+        ${card.better ? `<p>${esc(card.better)}</p>` : ''}${others.length ? `<p>Auch gut: ${others.map(esc).join(', ')}</p>` : ''}</div>
+      <div class="zug schlecht"><p class="kopf">${leakCard ? 'Du spielst meistens' : 'In der Partie'} <b>${esc(gameSan)}</b><span class="chance">Gewinnchance ${prozent(g.win_before)} → ${prozent(g.win_after)}</span></p>
+        ${card.happened ? `<p>${esc(card.happened)}</p>` : ''}</div>
     </div>
-    <p class="muted small">Pawns from your side. Win% ${g.win_before.toFixed(1)} → ${g.win_after.toFixed(1)} (−${drop})${leakCard ? ` · played in ${card.occ.length} games` : card.occ.length > 1 ? ` · missed in ${card.occ.length} games` : ''}</p>
-    <p class="tags">${tags.map((t, i) => `<span class="tag${i === 0 ? ` side ${card.color}` : ''}">${esc(t)}</span>`).join('')}</p>
-    <div class="stepper"><button class="step" id="start" aria-label="Back to the puzzle">↺</button><button class="step" id="prev" aria-label="Back">◀</button><button class="step" id="next" aria-label="Forward">▶</button></div>
-    <p class="links"><a href="${esc(card.occ[0].link)}" target="_blank" rel="noopener">Open the game ↗</a><a href="${esc(analysis)}" target="_blank" rel="noopener">Analysis board ↗</a></p>`;
+    <div class="stepper"><button class="step" id="start" aria-label="Zurück zur Aufgabe">↺</button><button class="step" id="prev" aria-label="Zug zurück">◀</button><button class="step" id="next" aria-label="Zug vor">▶</button></div>
+    <details class="vari"><summary>Zugfolgen und Links</summary>
+      <p class="muted small">So geht es nach dem besten Zug weiter:</p>${chips('best')}
+      ${sh.lines.ref.length ? `<p class="muted small">So bestraft der Gegner deinen Partiezug:</p>${chips('ref')}` : ''}
+      ${tags ? `<p class="tags">${tags}</p>` : ''}
+      <p class="links"><a href="${esc(card.occ[0].link)}" target="_blank" rel="noopener">Partie öffnen ↗</a><a href="${esc(analysis)}" target="_blank" rel="noopener">Analysebrett ↗</a></p>
+    </details>`;
   $('#info').scrollTop = 0;
   $('#info').querySelectorAll<HTMLButtonElement>('.mv').forEach((b) =>
     b.addEventListener('click', () => view(b.dataset.line as 'best' | 'ref', Number(b.dataset.i))));
@@ -1101,11 +1024,8 @@ async function showAnswer() {
   $('#prev').addEventListener('click', () => view(sh.view.line, sh.view.idx - 1));
   $('#next').addEventListener('click', () => view(sh.view.line, sh.view.idx + 1));
   await renderGradeButtons();
-  view('best', sh.revealed || sh.failed ? -1 : 0);
-  requestAnimationFrame(measureAnswer);
+  view('best', -1); // both moves as arrows: white = best, orange = from the game
 }
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** After a clean solve: this time and the card's best clean time (all devices' synced reviews). */
 async function showTime(sh: Showing, clean: { id: string; ms: number }) {
@@ -1114,32 +1034,8 @@ async function showTime(sh: Showing, clean: { id: string; ms: number }) {
   const prev = solves.filter((x) => x.id !== clean.id).map((x) => x.ms);
   const best = prev.length ? Math.min(...prev) : null;
   if (app.sh !== sh) return;
-  const t = best === null ? 'first clean solve' : clean.ms < best ? `new best, was ${secs(best)}` : `best ${secs(best)}`;
-  $('#banner').insertAdjacentHTML('beforeend', `<span class="time">${secs(clean.ms)} · ${t}</span>`);
-}
-
-/** Where the answer screen's lines end and the Next button starts, for the
- * Settings diagnostics (the board no longer shrinks to make room). */
-let answerFit = '';
-function measureAnswer() {
-  const ess = document.getElementById('essential');
-  const act = document.getElementById('actions');
-  if (!ess || !act) return;
-  // No half line peeking out above the buttons: the first item below the
-  // must-see lines that doesn't fully fit starts just below the visible area.
-  const info = $('#info');
-  const fold = info.getBoundingClientRect().bottom;
-  for (const el of Array.from(info.children) as HTMLElement[]) {
-    if (el === ess) continue;
-    const r = el.getBoundingClientRect();
-    if (r.bottom > fold + 0.5) {
-      if (r.top < fold) el.style.marginTop = `${Math.ceil(fold - r.top + 12)}px`;
-      break;
-    }
-  }
-  const end = Math.round(ess.getBoundingClientRect().bottom);
-  const next = Math.round(act.getBoundingClientRect().top);
-  answerFit = `lines end at y=${end}, Next area starts at y=${next} (${end <= next ? 'fits' : `${end - next}px hidden, scroll to see`})`;
+  const t = best !== null && clean.ms < best ? 'neue Bestzeit' : '';
+  $('#banner').insertAdjacentHTML('beforeend', `<span class="time">${secs(clean.ms).replace('.', ',')}${t ? ` · ${t}` : ''}</span>`);
 }
 
 async function renderGradeButtons() {
@@ -1153,8 +1049,8 @@ async function renderGradeButtons() {
     const good = returnText(previewDue(app.sched, st, Rating.Good, now, card.id), now);
     const easy = returnText(previewDue(app.sched, st, Rating.Easy, now, card.id), now);
     box.innerHTML = `<div class="buttons">
-      <button id="easy" class="secondary">Too easy<small>Back ${esc(easy)}</small></button>
-      <button id="go" class="primary">Next<small>Back ${esc(good)}</small></button></div>`;
+      <button id="easy" class="secondary">Zu leicht<small>wieder ${esc(easy)}</small></button>
+      <button id="go" class="primary">Weiter<small>wieder ${esc(good)}</small></button></div>`;
     $('#easy').addEventListener('click', () => grade(card.id, Rating.Easy).then(showNext));
     $('#go').addEventListener('click', async () => {
       $('#go').setAttribute('disabled', '');
@@ -1166,10 +1062,10 @@ async function renderGradeButtons() {
   const status = app.set.status[card.id];
   const st = app.states.get(card.id);
   const due = st ? returnText(st.fsrs.dueAt, now) : '';
-  const cap = status === 'missed' ? `Again in a few cards, then back ${due}`
-    : status === 'unsure' ? 'Once more later in this set'
-    : `Known for today · back ${due}`;
-  box.innerHTML = `<div class="buttons"><button id="go" class="primary">Next<small>${esc(cap)}</small></button></div>`;
+  const cap = status === 'missed' ? 'kommt gleich noch einmal'
+    : status === 'unsure' ? 'kommt noch einmal in dieser Runde'
+    : `gekonnt, wieder ${due}`;
+  box.innerHTML = `<div class="buttons"><button id="go" class="primary">Weiter<small>${esc(cap)}</small></button></div>`;
   $('#go').addEventListener('click', () => { $('#go').setAttribute('disabled', ''); showNext(); });
 }
 
@@ -1181,7 +1077,7 @@ async function grade(cardId: string, rating: number) {
   const prevSh = app.sh;
   if (!app.sh || app.sh.card.id !== cardId) {
     // Resuming after the app was closed before Next: grade it as Good.
-    app.sh = { card, n: app.set.showings[cardId] ?? 1, first: true, attempts: 1, failed: false, hinted: false,
+    app.sh = { card, n: app.set.showings[cardId] ?? 1, first: true, attempts: 1, failed: false, hinted: false, nudged: false,
       revealed: false, done: true, shownAt: performance.now(), lines: { best: [], ref: [] }, view: { line: 'best', idx: -1 } };
   }
   await commit([ev('grade', { sched: true, rating, status_after: app.set.status[cardId] })], rating);
@@ -1233,7 +1129,7 @@ function showInstallHint() {
   const ios = /iPhone|iPad/.test(navigator.userAgent);
   if (!ios || isStandalone()) return;
   const el = $('#hint');
-  el.innerHTML = `Use this from your Home Screen: tap Share, then “Add to Home Screen”. Reviews done here in Safari stay in Safari and won’t appear in the Home Screen app. <button id="hint-x" aria-label="Dismiss">✕</button>`;
+  el.innerHTML = `Am besten als App: tippe auf Teilen und dann auf „Zum Home-Bildschirm“. Der Fortschritt aus Safari wandert nicht mit. <button id="hint-x" aria-label="Hinweis schließen">✕</button>`;
   el.hidden = false;
   $('#hint-x').addEventListener('click', () => { el.hidden = true; });
 }
@@ -1244,40 +1140,29 @@ const settingsWiring: ((dlg: HTMLDialogElement) => void)[] = [];
 
 async function openSettings() {
   const dlg = $('#settings') as HTMLDialogElement;
-  const [waiting, persisted] = await Promise.all([outboxCount(app.db), navigator.storage?.persisted?.() ?? Promise.resolve(false)]);
   const started = [...app.states.keys()].filter((k) => app.byId.has(k)).length;
   const sa = safeArea;
   const extra = (await Promise.all(settingsSections.map((f) => f()))).join('');
   dlg.innerHTML = `
-    <h2>Settings</h2>
-    <dl>
-      <dt>Version</dt><dd><b>${esc(APP_VERSION)}</b> (build ${esc(BUILD_ID)})</dd>
-      <dt>Review events not yet uploaded</dt><dd>${waiting}</dd>
-      <dt>Deck</dt><dd>${app.cards.length} cards, ${started} started</dd>
-      <dt>Today</dt><dd>set ${app.set.round || '-'}: ${app.set.cards.length} cards (${app.today})</dd>
-      <dt>Home Screen app</dt><dd>${isStandalone() ? 'yes' : 'no, running in the browser'}</dd>
-      <dt>Storage</dt><dd>${persisted ? 'persistent' : 'not marked persistent (iOS may clear it if the device runs low on space)'}</dd>
-      <dt>Device name</dt><dd>${esc(app.device)}</dd>
-    </dl>
-    ${extra}
-    <h3>Space at the top</h3>
-    <p class="muted small">Keeps the top bar out of the blurred strip under the status bar.
-      Measured: page ${document.documentElement.clientWidth}×${document.documentElement.clientHeight}, screen ${screen.width}×${screen.height},
-      zoom ${zoomText()}, reported safe area top ${sa.envTop}px / bottom ${sa.envBottom}px${sa.full ? ', page runs under the status bar' : ''}.
-      Using ${sa.top}px top, ${sa.bottom}px bottom.<br>
-      Board: ${rectText('#board')}. Counts row: ${rectText('#counts')}.
-      Answer screen: ${answerFit || 'not shown yet since the app opened'}.</p>
-    <div class="seg" id="topspace">
-      ${['auto', 'on', 'off'].map((m) => `<button data-m="${m}" class="${sa.mode === m ? 'on' : ''}">${m === 'auto' ? 'Automatic' : m === 'on' ? 'Always' : 'Never'}</button>`).join('')}
-    </div>
-    <h3>Backup</h3>
+    <h2>Einstellungen</h2>
+    <p class="small">${await checkLine(new Date())}</p>
+    <p class="muted small">${mehr(app.cards.length, 'Aufgabe', 'Aufgaben')} aus deinen Partien, ${started} davon schon geübt. Version ${esc(APP_VERSION)}.</p>
+    <h3>Sicherung</h3>
+    <p class="muted small">Dein Fortschritt liegt nur in diesem Browser. Speichere ab und zu eine Sicherung.</p>
     <div class="buttons">
-      <button id="backup" class="secondary">Save a backup</button>
-      <button id="restore" class="secondary">Restore from backup</button>
+      <button id="backup" class="secondary">Sichern</button>
+      <button id="restore" class="secondary">Wiederherstellen</button>
     </div>
     <input type="file" id="restore-file" accept="application/json,.json" hidden>
     <p id="restore-msg" class="muted small"></p>
-    <div class="buttons"><button id="close" class="primary">Close</button></div>`;
+    <details class="vari"><summary>Für Fortgeschrittene</summary>
+    ${extra}
+    <h3>Abstand oben (iPhone)</h3>
+    <p class="muted small">Nur ändern, wenn oben etwas unscharf oder verdeckt ist.</p>
+    <div class="seg" id="topspace">
+      ${['auto', 'on', 'off'].map((m) => `<button data-m="${m}" class="${sa.mode === m ? 'on' : ''}">${m === 'auto' ? 'Automatisch' : m === 'on' ? 'Immer' : 'Nie'}</button>`).join('')}
+    </div></details>
+    <div class="buttons"><button id="close" class="primary">Schließen</button></div>`;
   $('#close').addEventListener('click', () => dlg.close());
   dlg.addEventListener('close', resetZoom, { once: true });
   $('#backup').addEventListener('click', saveBackup);
@@ -1318,11 +1203,11 @@ async function restoreBackup(file: File | undefined) {
     const data = JSON.parse(await file.text());
     events = cleanEvents(Array.isArray(data) ? data : data?.events);
   } catch {
-    msg.textContent = 'That file is not a Chess Coach backup (not valid JSON).';
+    msg.textContent = 'Diese Datei ist keine Sicherung des Schachtrainers.';
     return;
   }
   if (!events.length) {
-    msg.textContent = 'No reviews found in that file.';
+    msg.textContent = 'In dieser Datei ist kein Fortschritt gespeichert.';
     return;
   }
   const res = await mergeEvents(app, events, 0);
@@ -1332,8 +1217,8 @@ async function restoreBackup(file: File | undefined) {
     rederive();
   }
   msg.textContent = res.added
-    ? `Restored ${res.added} review event${res.added === 1 ? '' : 's'} (${res.already} were already here). ${res.cards.size} card schedule${res.cards.size === 1 ? '' : 's'} rebuilt.`
-    : `Nothing new: all ${res.already} events in that backup are already on this device.`;
+    ? `${mehr(res.added, 'Antwort', 'Antworten')} wiederhergestellt.`
+    : 'Alles aus dieser Sicherung ist schon da.';
   if (res.added && (!app.sh || app.sh.done || app.sh.attempts === 0)) showNext();
   if (res.added) void sync.run();
 }
@@ -1344,5 +1229,5 @@ function registerSettingsSection(render: () => Promise<string>, wire: (dlg: HTML
 }
 
 start().catch((e) => {
-  $('#info').innerHTML = `<p class="bad">Could not start: ${esc(String(e?.message ?? e))}</p>`;
+  $('#info').innerHTML = `<p class="bad">Der Trainer konnte nicht starten: ${esc(String(e?.message ?? e))}</p>`;
 });

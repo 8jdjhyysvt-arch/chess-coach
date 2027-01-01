@@ -33,14 +33,14 @@ export async function requestCheck(cfg: CheckConfig, fetcher: typeof fetch = fet
       body: JSON.stringify({ ref: 'main', inputs: { quick: 'true' } }),
     });
   } catch {
-    return { ok: false, kind: 'offline', message: 'Offline: couldn’t reach GitHub. Try again when you’re connected.' };
+    return { ok: false, kind: 'offline', message: 'Keine Verbindung zu GitHub. Versuch es später noch einmal.' };
   }
   if (r.status === 204 || r.status === 200) return { ok: true };
-  if (r.status === 401) return { ok: false, kind: 'auth', message: 'GitHub refused the token (expired, revoked or mistyped). Make a new one and paste it in Settings.' };
+  if (r.status === 401) return { ok: false, kind: 'auth', message: 'GitHub lehnt den Token ab (abgelaufen, gelöscht oder vertippt). Erstelle einen neuen und trag ihn in den Einstellungen ein.' };
   if (r.status === 403 || r.status === 404) {
-    return { ok: false, kind: 'access', message: `The token can’t start runs in ${cfg.repo}. It needs “Actions: read and write” on that repository.` };
+    return { ok: false, kind: 'access', message: `Der Token darf in ${cfg.repo} nichts starten. Er braucht dort das Recht „Actions: Read and write“.` };
   }
-  return { ok: false, kind: 'error', message: `GitHub answered ${r.status}. Nothing was started.` };
+  return { ok: false, kind: 'error', message: `GitHub meldet Fehler ${r.status}. Es wurde nichts gestartet.` };
 }
 
 /** Whether an automatic check may go out now. */
@@ -51,10 +51,10 @@ export function mayAutoCheck(lastMs: number | undefined, nowMs: number): boolean
 /** "today 11:59 am", "yesterday 9:12 pm", "Dec 3, 4:05 pm" in the device's time zone. */
 export function whenText(t: number, now: Date): string {
   const d = new Date(t * 1000);
-  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
+  const time = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(now) - day(d)) / 86_400_000);
-  if (diff === 0) return `today ${time}`;
-  if (diff === 1) return `yesterday ${time}`;
-  return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${time}`;
+  if (diff === 0) return `heute um ${time}`;
+  if (diff === 1) return `gestern um ${time}`;
+  return `am ${d.toLocaleDateString('de-DE', { month: 'numeric', day: 'numeric' })} um ${time}`;
 }

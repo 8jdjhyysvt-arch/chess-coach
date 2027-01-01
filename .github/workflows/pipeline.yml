@@ -4,7 +4,7 @@
 # starts itself again. Only one run at a time (concurrency group).
 #
 # Quick runs (added 2026-12-12): the app's "check for new games" starts one, and
-# so does the timer (three tries an hour). A quick run imports, and if no game is waiting for
+# so does the timer (every 3 hours). A quick run imports, and if no game is waiting for
 # analysis it stops there (about half a minute). Otherwise it analyzes the new
 # games with the same engine settings, skips the position pass (left to the
 # nightly run), rebuilds the cards and publishes the site.
@@ -12,8 +12,8 @@ name: pipeline
 
 on:
   schedule:
-    - cron: "17 9 * * *"   # nightly, full: 09:17 UTC = 04:17 New York (winter)
-    - cron: "7,27,47 * * * *"   # quick, three tries an hour: GitHub skips most timed runs (measured 2026-12-12 to 14: 5 of about 53 hourly runs started)
+    - cron: "17 3 * * *"   # nightly, full: 03:17 UTC = 04:17 Berlin (winter)
+    - cron: "37 6-21/3 * * *"   # quick, every 3 hours during the day
   workflow_dispatch:
     inputs:
       quick:
@@ -56,7 +56,7 @@ jobs:
         run: |
           quick=false
           # Every timed run except the nightly one is a quick run.
-          if [ "$QUICK_INPUT" = "true" ] || { [ -n "$SCHEDULE" ] && [ "$SCHEDULE" != "17 9 * * *" ]; }; then quick=true; fi
+          if [ "$QUICK_INPUT" = "true" ] || { [ -n "$SCHEDULE" ] && [ "$SCHEDULE" != "17 3 * * *" ]; }; then quick=true; fi
           left=$(uv run python -m coach pending --games)
           go=true
           if [ "$quick" = "true" ] && [ "$left" -eq 0 ]; then go=false; fi
@@ -90,7 +90,7 @@ jobs:
         with:
           path: .engine
           key: stockfish-${{ runner.os }}-${{ hashFiles('tools/stockfish.lock') }}
-      - run: tools/install_stockfish.sh   # verifies the pinned SHA-256
+      - run: bash tools/install_stockfish.sh   # verifies the pinned SHA-256
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
         with:
           version: ${{ env.UV_VERSION }}
@@ -120,18 +120,6 @@ jobs:
           version: ${{ env.UV_VERSION }}
       - run: uv sync --frozen
       - run: uv run python -m coach build
-      - name: Write the AI reads, Today and Insights (skipped without the key; never fails the run)
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: |
-          uv run python -m coach read || echo "read: failed, continuing without it"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/reads 2>/dev/null || true
-          if ! git diff --cached --quiet; then
-            git commit -q -m "read: AI reads"
-            git pull --rebase -q && git push -q
-          fi
       - name: Start another run if games are still waiting
         env:
           GH_TOKEN: ${{ github.token }}

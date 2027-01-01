@@ -27,9 +27,9 @@ test('events go to the month file of their study day', () => {
 
 test('error messages say what happened and that reviews are kept', () => {
   const auth = describe('auth', 'jakeb3ckman/chess-coach-progress', 3);
-  assert.match(auth, /refused the token/);
-  assert.match(auth, /3 review events are saved on this device/);
-  assert.match(describe('access', 'me/repo', 1), /can't reach me\/repo/);
-  assert.match(describe('public', 'me/repo', 0), /is public/);
-  assert.match(describe('offline', 'me/repo', 2), /Offline\. 2 waiting/);
+  assert.match(auth, /lehnt den Token ab/);
+  assert.match(auth, /3 neuen Antworten sind auf diesem Gerät gespeichert/);
+  assert.match(describe('access', 'me/repo', 1), /erreicht me\/repo nicht/);
+  assert.match(describe('public', 'me/repo', 0), /ist öffentlich/);
+  assert.match(describe('offline', 'me/repo', 2), /Offline\. 2 Antworten warten/);
 });

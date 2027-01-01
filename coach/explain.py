@@ -52,8 +52,29 @@ def _taken(board: chess.Board, mv: chess.Move) -> tuple[int, int] | None:
     return board.piece_type_at(mv.to_square), mv.to_square
 
 
-def _a(name: str) -> str:
-    return f"a {name}"
+# German nouns: (nominative, accusative, dative) after "der/die", "dein", "ein".
+_N = {"pawn": ("Bauer", "Bauern", "Bauern"), "knight": ("Springer",) * 3, "bishop": ("Läufer",) * 3,
+      "rook": ("Turm",) * 3, "queen": ("Dame",) * 3, "king": ("König",) * 3}
+_ART = {"der": (("der", "den", "dem"), ("die", "die", "der")), "dein": (("dein", "deinen", "deinem"), ("deine", "deine", "deiner")),
+        "ein": (("ein", "einen", "einem"), ("eine", "eine", "einer"))}
+
+
+def _w(piece: int, art: str, case: int = 0) -> str:
+    """"deinen Turm": art der/dein/ein, case 0 nominative, 1 accusative, 2 dative."""
+    name = NAMES[piece]
+    return f"{_ART[art][name == 'queen'][case]} {_N[name][case]}"
+
+
+def _cap(text: str) -> str:
+    return text[0].upper() + text[1:]
+
+
+_FIG = {"K": "\u265a", "Q": "\u265b", "R": "\u265c", "B": "\u265d", "N": "\u265e"}
+
+
+def _fig(san: str) -> str:
+    """Nf3 -> piece symbol + f3, readable in any language."""
+    return "".join(_FIG.get(ch, ch) for ch in san)
 
 
 def _follow(board: chess.Board, line_uci: str | None) -> tuple[list[tuple[chess.Board, chess.Move]], list[str], chess.Board]:
@@ -105,9 +126,9 @@ def _happened(board: chess.Board, mv: chess.Move, line_uci: str | None) -> tuple
     then = after.copy()
     then.push(reply)
     if then.is_checkmate():
-        return f"It allows mate in one: {rsan}.", ["allowed_mate"]
+        return f"Das erlaubt Matt in einem Zug: {_fig(rsan)}.", ["allowed_mate"]
     if end.is_checkmate() and end.turn == me:
-        return f"It allows a forced mate in {(len(sans) + 1) // 2}: {' '.join(sans)}.", ["allowed_mate"]
+        return f"Das erlaubt ein Matt in {(len(sans) + 1) // 2} Zügen: {_fig(' '.join(sans))}.", ["allowed_mate"]
     sq = chess.square_name
     if theirs_taken and theirs_taken[1] == mv.to_square and not board.is_castling(mv):
         got = VALUES[mine_taken[0]] if mine_taken else 0
@@ -116,22 +137,22 @@ def _happened(board: chess.Board, mv: chess.Move, line_uci: str | None) -> tuple
         if loses and mine_taken:
             kinds.append("bad_capture")
         if mine_taken:
-            text = f"You took the {NAMES[mine_taken[0]]} on {sq(mv.to_square)} with your {NAMES[moved]}, and their {NAMES[taker]} takes it back."
+            text = f"Du hast {_w(mine_taken[0], 'der', 1)} auf {sq(mv.to_square)} mit {_w(moved, 'dein', 2)} geschlagen, und {_w(taker, 'der')} des Gegners schlägt zurück."
             if loses:
-                text += f" That gives {_a(NAMES[moved])} for {_a(NAMES[mine_taken[0]])}."
+                text += f" Du gibst also {_w(moved, 'ein', 1)} für {_w(mine_taken[0], 'ein', 1)}."
         else:
-            text = f"Their {NAMES[taker]} takes your {NAMES[moved]} on {sq(mv.to_square)}."
+            text = _cap(f"{_w(taker, 'der')} des Gegners schlägt {_w(moved, 'dein', 1)} auf {sq(mv.to_square)}.")
         return text, kinds
     if theirs_taken:
         x, x_sq = theirs_taken
-        text = f"Their {NAMES[taker]} takes your {NAMES[x]} on {sq(x_sq)}."
+        text = _cap(f"{_w(taker, 'der')} des Gegners schlägt {_w(x, 'dein', 1)} auf {sq(x_sq)}.")
         kinds = []
         if board.attackers(not me, x_sq):
-            text += " It was already attacked before your move."
+            text += " Dieser Angriff bestand schon vor deinem Zug."
             if VALUES[taker] < VALUES[x] or not then.attackers(me, reply.to_square):
                 kinds.append("left_hanging")
         elif mv.from_square in board.attackers(me, x_sq) and mv.to_square not in after.attackers(me, x_sq):
-            text += f" Your {NAMES[board.piece_type_at(mv.from_square)]} was defending it before it moved."
+            text += f" Vor deinem Zug hat {_w(board.piece_type_at(mv.from_square), 'dein')} das Feld noch gedeckt."
         return text, kinds
     if then.is_check():
         hit = sorted((VALUES[then.piece_type_at(s)], s) for s in then.attacks(reply.to_square)
@@ -139,11 +160,11 @@ def _happened(board: chess.Board, mv: chess.Move, line_uci: str | None) -> tuple
                      and (VALUES[then.piece_type_at(s)] > VALUES[then.piece_type_at(reply.to_square)] or not then.attackers(me, s)))
         if hit and reply.to_square in then.checkers():
             v, s = hit[-1]
-            return (f"It allows {rsan}: check, and the same {NAMES[then.piece_type_at(reply.to_square)]} attacks your "
-                    f"{NAMES[then.piece_type_at(s)]} on {sq(s)}."), ["fork"]
+            return (f"Das erlaubt {_fig(rsan)}: Du stehst im Schach, und gleichzeitig wird {_w(then.piece_type_at(s), 'dein')} "
+                    f"auf {sq(s)} angegriffen."), ["fork"]
     nxt = _next_capture(steps, sans, 2)
     if nxt:
-        return f"After Stockfish's reply {rsan}, its line takes your {NAMES[nxt[0]]} on {sq(nxt[1])} ({nxt[2]}).", []
+        return f"Nach {_fig(rsan)} verlierst du bald {_w(nxt[0], 'dein', 1)} auf {sq(nxt[1])} ({_fig(nxt[2])}).", []
     return None, []
 
 
@@ -156,21 +177,21 @@ def _better(board: chess.Board, best_uci: str | None, line_uci: str | None) -> t
     steps, sans, b = _follow(board, line_uci or best_uci)
     if b.is_checkmate() and b.turn != me:
         n = (len(sans) + 1) // 2
-        return f"Mate in {n}: {' '.join(sans)}.", ["missed_mate"]
+        return f"Matt in {n}: {_fig(' '.join(sans))}.", ["missed_mate"]
     taken = _taken(board, best)
     mover = board.piece_type_at(best.from_square)
     if taken:
         p, p_sq = taken
         if not board.attackers(not me, p_sq):
-            return f"It takes the {NAMES[p]} on {sq(p_sq)}, which nothing defended.", ["free_piece"]
+            return f"Das schlägt {_w(p, 'der', 1)} auf {sq(p_sq)}, {'die' if p == chess.QUEEN else 'der'} ungedeckt war.", ["free_piece"]
         if VALUES[p] > VALUES[mover]:
-            return f"It takes the {NAMES[p]} on {sq(p_sq)} with the {NAMES[mover]}.", []
-        return f"It takes the {NAMES[p]} on {sq(p_sq)}.", []
+            return f"Das schlägt {_w(p, 'der', 1)} auf {sq(p_sq)} mit {_w(mover, 'der', 2)}.", []
+        return f"Das schlägt {_w(p, 'der', 1)} auf {sq(p_sq)}.", []
     # A quiet move or a check: say what Stockfish's line takes next, if it keeps it.
     nxt = _next_capture(steps, sans, 2)
     if nxt:
-        lead = "A check. " if board.gives_check(best) else ""
-        return f"{lead}Stockfish's line then takes the {NAMES[nxt[0]]} on {sq(nxt[1])} ({nxt[2]}).", []
+        lead = "Ein Schach. " if board.gives_check(best) else ""
+        return f"{lead}Danach gewinnst du bald {_w(nxt[0], 'der', 1)} auf {sq(nxt[1])} ({_fig(nxt[2])}).", []
     return None, []
 
 

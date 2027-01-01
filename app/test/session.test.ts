@@ -31,8 +31,8 @@ test('study day starts at 4 a.m. local', () => {
   assert.equal(dayKey(new Date(2026, 10, 14, 4, 0)), '2026-11-14');
   assert.equal(dayEnd(new Date(2026, 10, 14, 23, 0)).getTime(), new Date(2026, 10, 15, 4, 0).getTime());
   const now = new Date(2026, 10, 14, 10, 0);
-  assert.equal(returnText(new Date(2026, 10, 15, 10, 0), now), 'tomorrow');
-  assert.equal(returnText(new Date(2026, 10, 16, 10, 0), now), 'in 2 days');
+  assert.equal(returnText(new Date(2026, 10, 15, 10, 0), now), 'morgen');
+  assert.equal(returnText(new Date(2026, 10, 16, 10, 0), now), 'in 2 Tagen');
 });
 
 test('statuses: right first time -> Known; wrong -> Missed -> Unsure -> Known', () => {
@@ -190,4 +190,16 @@ test('a set is at most 10 cards: a pile of due reviews is taken 10 at a time, lo
     }
   }
   assert.deepEqual(sizes, [10, 10, 10, 10, 10]);
+});
+
+test('reviews leave room for new cards after a long break, and fill the set when there are none', () => {
+  const now = new Date(2026, 10, 20, 12, 0);
+  const mk = (id: string) => ({ id, deck: 'tactics', color: 'white' }) as never;
+  const st = (id: string) => [id, { card_id: id, fsrs: { dueAt: new Date(2026, 10, 1) }, last_sched_day: '2026-10-31' }] as never;
+  const states = new Map(['a', 'b', 'c', 'd', 'e', 'f'].map(st)) as never;
+  const old = ['a', 'b', 'c', 'd', 'e', 'f'].map(mk);
+  const mixed = chooseSetCards([...old, mk('n1'), mk('n2'), mk('n3')], states, now, 5, new Set(), Infinity, () => true, 3);
+  assert.deepEqual([mixed.due.length, mixed.fresh, mixed.waiting], [3, ['n1', 'n2'], 3]);
+  const only = chooseSetCards([...old, mk('n1')], states, now, 5, new Set(), Infinity, () => true, 3);
+  assert.deepEqual([only.due.length, only.fresh, only.waiting], [4, ['n1'], 2]);
 });

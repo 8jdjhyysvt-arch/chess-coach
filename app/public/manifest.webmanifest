@@ -1,6 +1,7 @@
 {
-  "name": "Chess Coach",
-  "short_name": "Chess Coach",
+  "lang": "de",
+  "name": "Schachtrainer",
+  "short_name": "Schachtrainer",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

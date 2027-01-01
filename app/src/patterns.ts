@@ -9,13 +9,13 @@ export interface PatternsData { rules: { recent_days: number; examples_from: num
 
 /** Short name, and the rule in one sentence. */
 export const PATTERNS: Record<string, { name: string; what: string }> = {
-  left_hanging: { name: 'Left an attacked piece', what: 'A piece of yours was already attacked before your move. You moved something else, and it was taken.' },
-  free_piece: { name: 'Missed a free piece', what: 'Stockfish’s move was a capture of something that nothing defended. You played another move.' },
-  into_capture: { name: 'Moved a piece where it was taken', what: 'You moved a piece to a square where it was taken, for nothing or for less than it is worth.' },
-  bad_capture: { name: 'Took a defended piece', what: 'You took something that was defended, with a piece worth more, and lost that piece. These are also counted in “Moved a piece where it was taken”.' },
-  allowed_mate: { name: 'Allowed a forced mate', what: 'After your move, Stockfish’s stored line is a forced mate against you.' },
-  missed_mate: { name: 'Missed a forced mate', what: 'Stockfish’s stored line was a forced mate for you. You played another move.' },
-  fork: { name: 'Allowed a check that won a piece', what: 'After your move, a check also attacked one of your pieces.' },
+  left_hanging: { name: 'Angegriffene Figur stehen gelassen', what: 'Eine deiner Figuren war schon angegriffen. Du hast etwas anderes gezogen und sie verloren.' },
+  free_piece: { name: 'Ungedeckte Figur nicht geschlagen', what: 'Beim Gegner stand etwas ungedeckt. Du hättest es einfach nehmen können.' },
+  into_capture: { name: 'Figur auf ein angegriffenes Feld gezogen', what: 'Deine Figur wurde auf ihrem neuen Feld geschlagen, und du hast zu wenig dafür bekommen.' },
+  bad_capture: { name: 'Gedeckte Figur geschlagen', what: 'Du hast mit einer wertvolleren Figur etwas Gedecktes geschlagen und deine Figur verloren.' },
+  allowed_mate: { name: 'Matt zugelassen', what: 'Nach deinem Zug konnte der Gegner dich zwingend mattsetzen.' },
+  missed_mate: { name: 'Matt übersehen', what: 'Du konntest zwingend mattsetzen und hast etwas anderes gespielt.' },
+  fork: { name: 'Schach mit Doppelangriff zugelassen', what: 'Der Gegner konnte Schach geben und dabei gleichzeitig eine deiner Figuren angreifen.' },
 };
 export const patternLabel = (id: string): string => PATTERNS[id]?.name ?? id;
 
@@ -28,6 +28,7 @@ export const frequent = (t: PatternTc): PatternRow[] => t.rows.filter((r) => r.x
 /** "17.2 per 100 games in the last 28 days, 15.1 before" (fixed wording; not a tested comparison). */
 export function lately(r: PatternRow, days: number): string {
   const a = per100Games(r.recent), b = per100Games(r.before);
-  if (a === null) return `No games in the last ${days} days.`;
-  return `${a.toFixed(1)} per 100 games in the last ${days} days${b === null ? '' : `, ${b.toFixed(1)} before`}.`;
+  if (a === null) return `Keine Partien in den letzten ${days} Tagen.`;
+  const k = (x: number) => x.toFixed(1).replace('.', ',');
+  return `${k(a)} pro 100 Partien in den letzten ${days} Tagen${b === null ? '' : `, davor ${k(b)}`}.`;
 }

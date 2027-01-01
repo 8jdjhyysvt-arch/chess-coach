@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
@@ -11,8 +11,8 @@
 <!-- "black": an opaque status bar with the app below it. "black-translucent" drew the
      app underneath the status bar, where iOS blurs it. -->
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="Chess Coach">
-<title>Chess Coach</title>
+<meta name="apple-mobile-web-app-title" content="Schachtrainer">
+<title>Schachtrainer</title>
 <meta name="app-version" content="__VERSION__">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -23,17 +23,18 @@
 <div id="app">
   <!-- Empty on purpose: iOS blurs this strip under the status bar. The menu is a tile under the board. -->
   <header id="bar"></header>
-  <section id="page" hidden><div class="page-head"><button id="page-back" class="link" hidden>‹ Back</button><h2 id="page-title"></h2><button id="page-close" class="link">Done</button></div><div id="page-body"></div></section>
+  <section id="page" hidden><div class="page-head"><h2 id="page-title"></h2></div><div id="page-body"></div></section>
   <div id="hint" hidden></div>
   <div id="syncmsg" hidden></div>
   <main id="board-wrap"><div id="board"></div></main>
   <div id="counts"></div>
-  <div id="banner" class="prompt" aria-live="polite">Loading…</div>
+  <div id="banner" class="prompt" aria-live="polite">Wird geladen…</div>
   <section id="panel"><div id="info"></div><div id="actions"></div></section>
+  <nav id="tabs" aria-label="Bereiche"><button data-go="train" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg><span>Training</span></button><button data-go="today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg><span>Letzter Tag</span></button><button data-go="patterns"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h11M4 17h7"/></svg><span>Muster</span></button><button data-go="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19l5-6 4 3 7-9M15 7h5v5"/></svg><span>Fortschritt</span></button><button data-go="mehr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span>Mehr</span></button></nav>
 </div>
 <div id="promo" hidden></div>
 <dialog id="settings"></dialog>
-<dialog id="menu-sheet" aria-label="Menu"></dialog>
+<dialog id="menu-sheet" aria-label="Mehr"></dialog>
 <script type="module" src="app.js?v=__BUILD_ID__"></script>
 </body>
 </html>

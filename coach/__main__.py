@@ -69,8 +69,9 @@ def main(argv=None):
     store = Store()
     if args.cmd == "import":
         client = HttpClient(settings["import"]["user_agent"])
-        res = {"chesscom": import_chesscom(client, store, settings).as_dict(),
-               "lichess": import_lichess(client, store, settings).as_dict()}
+        res = {"chesscom": import_chesscom(client, store, settings).as_dict()}
+        if settings["accounts"].get("lichess"):  # empty name = no Lichess account
+            res["lichess"] = import_lichess(client, store, settings).as_dict()
         print(json.dumps(res, indent=1))
     elif args.cmd == "analyze":
         i, n = (int(x) for x in args.shard.split("/"))

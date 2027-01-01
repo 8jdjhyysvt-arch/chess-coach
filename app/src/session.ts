@@ -16,7 +16,7 @@ import { dayEnd, dayKey } from './day.ts';
 import { eventDay, type CardState } from './scheduler.ts';
 import type { AppCard, ReviewEvent, ReviewEventV2, Status } from './types.ts';
 
-export const SET_SIZE = 10; // every set: at most this many cards (reviews first, then new cards)
+export const SET_SIZE = 5; // every set: at most this many cards (reviews first, then new cards)
 export const MISSED_GAP = 3;
 export const UNSURE_GAP = 5;
 
@@ -128,6 +128,7 @@ export function chooseSetCards(
   cards: AppCard[], states: Map<string, CardState>, now: Date, size: number, exclude: Set<string> = new Set(),
   openingLimit = Infinity, // new leak cards (deck 'opening') allowed in this pick
   freshOk: (c: AppCard) => boolean = () => true, // which new cards may be picked (colour/opening choice); due cards always are
+  maxDue = Infinity, // at most this many reviews while there are new cards to fill the set
 ): { due: string[]; fresh: string[]; waiting: number } {
   const end = dayEnd(now).getTime();
   const today = dayKey(now);
@@ -140,7 +141,8 @@ export function chooseSetCards(
     else if (st.fsrs.dueAt.getTime() < end && st.last_sched_day !== today) due.push({ id: c.id, at: st.fsrs.dueAt.getTime() });
   }
   due.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
-  const picked = due.slice(0, size).map((d) => d.id);
+  const first = Math.min(size, maxDue);
+  const picked = due.slice(0, first).map((d) => d.id);
   const fresh: string[] = [];
   let opening = 0;
   for (const c of unseen) {
@@ -151,6 +153,11 @@ export function chooseSetCards(
       opening++;
     }
     fresh.push(c.id);
+  }
+  // Not enough new cards: more reviews take the free places.
+  for (const d of due.slice(first)) {
+    if (picked.length + fresh.length >= size) break;
+    picked.push(d.id);
   }
   return { due: picked, fresh, waiting: due.length - picked.length };
 }

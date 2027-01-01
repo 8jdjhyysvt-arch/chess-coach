@@ -1,47 +1,27 @@
-# Personal Chess Coach
+# Schachtrainer
 
-A personal trainer built from my own Chess.com and Lichess games. A scheduled
-GitHub Actions job imports new games, analyzes them with Stockfish, and turns
-my real mistakes into spaced-repetition puzzles.
+Ein persönlicher Schachtrainer aus deinen eigenen Chess.com-Partien. GitHub holt neue Partien automatisch, Stockfish prüft sie, und aus deinen Patzern werden kurze Übungen.
 
-- Design: [docs/spec.md](docs/spec.md)
-- Phase 1 results: [docs/phase-1-report.md](docs/phase-1-report.md)
-- Phase 2 notes: [docs/phase-2-notes.md](docs/phase-2-notes.md), rework: [docs/phase-2-rework-notes.md](docs/phase-2-rework-notes.md), sync: [docs/phase-2-sync-notes.md](docs/phase-2-sync-notes.md)
-- Trainer app: https://jakeb3ckman.github.io/chess-coach/
-- License: GPL-3.0 ([LICENSE](LICENSE))
+Auf Grundlage von [jakeb3ckman/chess-coach](https://github.com/jakeb3ckman/chess-coach), Lizenz GPL-3.0 (siehe [LICENSE](LICENSE)).
+Geändert am 1.1.2027: deutsche und vereinfachte Oberfläche, Auswahl und Tipps für Spieler unter 800, Lichess optional, seltenere Abfragen, keine KI-Texte.
 
-## Layout
+## Einrichten
 
-| Path | What |
+1. **Settings > Pages**: als Quelle "GitHub Actions" wählen.
+2. **Actions**: Workflows aktivieren. Ist `pipeline` danach noch ausgeschaltet, dort auf "Enable workflow" klicken.
+3. `pipeline` öffnen und auf **Run workflow** klicken. "Quick run" bleibt aus.
+
+Danach liegt der Trainer unter `https://DEIN-NAME.github.io/NAME-DES-REPOSITORYS/`. Der erste Lauf kann bei vielen Partien Stunden dauern.
+
+## Anpassen
+
+Alles steht in `config/settings.toml`:
+
+| Einstellung | Wirkung |
 |---|---|
-| `coach/` | Python pipeline: importers, Stockfish analysis, classification, cards |
-| `config/settings.toml` | Every threshold (time trouble, card rules, node budgets) |
-| `data/games/` | One compact JSON file per imported game (written once) |
-| `data/analysis/` | One compact JSON file of Stockfish output per game (written once) |
-| `data/refutations/` | The opponent's engine line after each deep-checked move (written once) |
-| `data/state/` | Importer cursors and ETags |
-| `tests/` | `uv run pytest` |
-| `app/` | The trainer app (TypeScript, static site). Tests: `npm test` in `app/` |
-| `.github/workflows/pipeline.yml` | Nightly import, analysis in 4 shards, build, then publish the app |
-| `.github/workflows/site.yml` | Build, test and publish the app to GitHub Pages |
-| `.github/workflows/screen-check.yml` | Manual: deep-check every move in a sample of games |
-| `scripts/tag_report.py` | Tag counts and example cards (after `coach build`) |
-| `.github/workflows/verify-repeatability.yml` | Manual: re-analyze a sample and compare |
+| `chesscom` | dein Benutzername |
+| `lichess` | leer lassen, wenn du dort nicht spielst |
+| `min_label` | `"blunder"`: nur klare Patzer. `"mistake"`: auch kleinere Fehler |
+| `training_start` | ab wann dein Fortschritt verglichen wird |
 
-## Run locally
-
-```bash
-tools/install_stockfish.sh          # pinned Stockfish 19, checksum verified
-uv sync --frozen
-uv run python -m coach import       # fetch new games from both sites
-uv run python -m coach analyze      # analyze games that have no analysis yet
-uv run python -m coach build        # rebuild mistakes and cards in data/derived/
-uv run pytest
-```
-
-App, locally:
-
-```bash
-uv run python -m coach build --app-out data/derived/app-cards.json
-cd app && npm ci && npm test && npm run dev   # http://localhost:8000
-```
+Die Schwierigkeitsstufen und Tipps stehen in `coach/niveau.py`, die Zahl der Aufgaben pro Runde in `app/src/session.ts` (`SET_SIZE`).

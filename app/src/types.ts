@@ -36,6 +36,10 @@ export interface AppCard {
   // Leak cards only (deck 'opening', Phase 3): moves within right_within Win% of the
   // best (best first), and every move the position pass searched, with Win% behind best.
   right?: string[];
+  lvl?: number; // 1 easy, 2 medium, 3 hard (coach/niveau.py)
+  hint?: string; // what to look for, without the move
+  better?: string; // why the best move is good
+  happened?: string; // what my game move allowed
   pat?: string[]; // blunder patterns of the latest occurrence (coach/patterns.py), for the pattern drills
   end?: string; // endgame type (coach/endgames.py TYPES) when the mistake was made in an endgame
   opening?: string | null; // opening group of the game the card came from (Phase 3 Progress)
